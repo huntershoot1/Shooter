@@ -355,6 +355,38 @@ const RARITIES = [
 { rank: 3, name: 'Epic', color: '#bb8fce', statCount: 3, mult: 1.65 },
 { rank: 4, name: 'Legendary', color: '#f5b041', statCount: 4, mult: 2.0 }
 ];
+// Individual weapon models and independent equipment tiers.
+const WEAPON_VARIANTS = {
+pistol: [
+{name:'Glock 17',damage:0.96,rate:0.88,mag:1.42,spread:0.92,recoil:0.9,reload:0.92},
+{name:'M1911',damage:1.18,rate:1.18,mag:0.83,spread:0.82,recoil:1.18,reload:1.08}
+],
+ar: [
+{name:'AK-47',damage:1.18,rate:1.12,mag:1.2,spread:1.18,recoil:1.28,reload:1.08},
+{name:'M4',damage:0.98,rate:0.82,mag:1.2,spread:0.78,recoil:0.82,reload:0.92},
+{name:'FAMAS',damage:1.04,rate:0.72,mag:1.0,spread:1.08,recoil:1.12,reload:0.96}
+],
+rifle: [
+{name:'SKS',damage:0.92,rate:0.82,mag:1.5,spread:1.12,recoil:0.92,reload:0.9},
+{name:'SCAR-H',damage:1.12,rate:1.08,mag:1.2,spread:0.88,recoil:1.12,reload:1.05}
+],
+sniper: [
+{name:'M24',damage:0.92,rate:0.88,mag:1.2,spread:0.88,recoil:0.9,reload:0.9},
+{name:'AWM',damage:1.28,rate:1.22,mag:0.8,spread:0.68,recoil:1.28,reload:1.15}
+],
+minigun: [
+{name:'M249',damage:0.92,rate:0.82,mag:1.2,spread:0.92,recoil:0.92,reload:0.92},
+{name:'Vulcan',damage:1.08,rate:0.72,mag:1.5,spread:1.18,recoil:1.18,reload:1.15}
+]
+};
+function rollEquipmentTier(dayLevel) {
+const bonus = Math.min(18, Math.max(0, dayLevel - 1) * 1.5);
+const roll = Math.random() * 100;
+if (roll < 8 + bonus * 0.25) return 3;
+if (roll < 35 + bonus) return 2;
+return 1;
+}
+function tierMultiplier(tier) { return [1, 1.18, 1.4][Math.max(0,Math.min(2,(tier || 1)-1))]; }
 // 5 Weapon Definitions with Separate Ammo Types
 const WEAPON_DEFS = [
 {
@@ -511,20 +543,41 @@ if (stats.atk > 0) parts.push('Attack +' + stats.atk);
 if (stats.def > 0) parts.push('Defense +' + stats.def + '%');
 return parts.length > 0 ? parts.join(', ') : 'No Bonus Stats';
 }
-function generateWeaponRoll(wIdx, dayLevel, forceRarityRank) {
+function generateWeaponRoll(wIdx, dayLevel, forceRarityRank, forceTier) {
 const wDef = WEAPON_DEFS[wIdx];
+const variants = WEAPON_VARIANTS[wDef.id] || [{name:wDef.name,damage:1,rate:1,mag:1,spread:1,recoil:1,reload:1}];
+const variant = variants[Math.floor(Math.random() * variants.length)];
+const tier = typeof forceTier === 'number' ? forceTier : rollEquipmentTier(dayLevel);
+const tierMult = tierMultiplier(tier);
 const rarity = typeof forceRarityRank === 'number' ? RARITIES[forceRarityRank] : rollRarity(dayLevel);
 const stats = rollRandomBonusStats(rarity.statCount, dayLevel, rarity.mult);
+const variantStats = {
+name:variant.name,
+dmgMult:wDef.dmgMult * variant.damage * tierMult,
+aimDmgMult:wDef.aimDmgMult * variant.damage * tierMult,
+fireRate:Math.max(2,Math.round(wDef.fireRate * variant.rate * (1 - (tier-1)*0.07))),
+baseMag:Math.max(1,Math.round(wDef.baseMag * variant.mag * (1 + (tier-1)*0.08))),
+spread:wDef.spread * variant.spread,
+aimSpread:wDef.aimSpread * variant.spread,
+recoil:wDef.recoil * variant.recoil,
+reloadTime:Math.max(20,Math.round(wDef.reloadTime * variant.reload)),
+auto:wDef.auto
+};
 return {
-wIdx: wIdx,
-rarity: rarity,
-displayName: '[' + rarity.name + '] ' + wDef.name,
-stats: stats
+wIdx:wIdx,
+tier:tier,
+variantName:variant.name,
+variantStats:variantStats,
+rarity:rarity,
+displayName:'[TIER ' + tier + '] [' + rarity.name + '] ' + variant.name,
+stats:stats
 };
 }
 function generateRandomGear(dayLevel) {
 const slots = ['armor', 'barrel', 'sub'];
 const slot = slots[Math.floor(Math.random() * slots.length)];
+const tier = rollEquipmentTier(dayLevel);
+const tierMult = tierMultiplier(tier);
 const rarity = rollRarity(dayLevel);
 const baseNames = {
 armor: ['Tactical Vest', 'Ceramic Plate Armor', 'Spec-Ops Ballistic Suit'],
@@ -532,17 +585,26 @@ barrel: ['Rifled Precision Barrel', 'Heavy Suppressed Barrel', 'High-Velocity Ra
 sub: ['Extended Drum Module', 'Smart Targeting Optics', 'Tactical Combat Rig']
 };
 const baseName = baseNames[slot][Math.floor(Math.random() * baseNames[slot].length)];
-const baseDef = slot === 'armor' ? Math.round((5 + dayLevel * 1.5) * rarity.mult) : 0;
 const stats = rollRandomBonusStats(rarity.statCount, dayLevel, rarity.mult);
-stats.def += baseDef;
+stats.fireRatePct = Math.round(stats.fireRatePct * tierMult);
+stats.maxMag = Math.round(stats.maxMag * tierMult);
+stats.maxHp = Math.round(stats.maxHp * tierMult);
+stats.atk = Math.round(stats.atk * tierMult);
+stats.def = Math.round(stats.def * tierMult) + (slot === 'armor' ? Math.round((5 + dayLevel * 1.5) * rarity.mult * tierMult) : 0);
 return {
 id: Date.now() + Math.random(),
 slot: slot,
+tier: tier,
 rarity: rarity,
-name: '[' + rarity.name + '] ' + baseName,
+name: '[TIER ' + tier + '] [' + rarity.name + '] ' + baseName,
 color: rarity.color,
 stats: stats
 };
+}
+function getWeaponDef(wIdx) {
+const base = WEAPON_DEFS[wIdx];
+const state = player && player.weapons ? player.weapons[wIdx] : null;
+return state && state.roll && state.roll.variantStats ? Object.assign({},base,state.roll.variantStats) : base;
 }
 function getPlayerStats() {
 let baseAtk = 35;
@@ -569,7 +631,7 @@ fireRatePct += curW.roll.stats.fireRatePct;
 }
 def = Math.min(75, def);
 fireRatePct = Math.min(120, fireRatePct);
-const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wDef = getWeaponDef(player.curWeaponIdx);
 const normalDmg = Math.round(baseAtk * wDef.dmgMult);
 const aimDmg = Math.round(baseAtk * wDef.aimDmgMult);
 const magScale = wDef.id === 'minigun' ? 2 : 1;
@@ -586,7 +648,7 @@ const wState = player.weapons[wIdx];
 if (wState && wState.roll) {
 bonusMag += wState.roll.stats.maxMag;
 }
-const wDef = WEAPON_DEFS[wIdx];
+const wDef = getWeaponDef(wIdx);
 const magScale = wDef.id === 'minigun' ? 2 : 1;
 return wDef.baseMag + bonusMag * magScale;
 }
@@ -650,12 +712,10 @@ spawnItemsForDay();
 updateUI();
 }
 function initGame() {
-const weaponsState = WEAPON_DEFS.map((w, idx) => ({
-unlocked: idx === 0,
-mag: w.baseMag,
-reserve: w.initReserve,
-roll: generateWeaponRoll(idx, 1, 0)
-}));
+const weaponsState = WEAPON_DEFS.map((w, idx) => {
+const roll = generateWeaponRoll(idx, 1, 0, 1);
+return { unlocked:idx === 0, mag:roll.variantStats.baseMag, reserve:w.initReserve, roll:roll };
+});
 player = {
 x: 2.5,
 y: 2.5,
@@ -785,16 +845,16 @@ const tiles = [ ['DAMAGE', stats.normalDmg], ['ADS DAMAGE', stats.aimDmg], ['DEF
 document.getElementById('invStatsBar').innerHTML = tiles.map(([label,value]) => '<div class="statTile"><small>'+label+'</small><b>'+value+'</b></div>').join('');
 const wEl = document.getElementById('slotWeapon');
 wEl.style.borderLeftColor = curW.roll.rarity.color;
-wEl.innerHTML = '<div class="slotType">EQUIPPED WEAPON · ACTIVE</div><span class="rarityTag" style="color:'+curW.roll.rarity.color+'">'+curW.roll.rarity.name.toUpperCase()+'</span><div class="slotName">'+curW.roll.displayName+'</div><div class="bonusLine">'+formatBonusStats(curW.roll.stats)+'</div>';
+wEl.innerHTML = '<div class="slotType">EQUIPPED WEAPON · ACTIVE</div><span class="rarityTag">TIER '+(curW.roll.tier || 1)+'</span><span class="rarityTag" style="color:'+curW.roll.rarity.color+'">'+curW.roll.rarity.name.toUpperCase()+'</span><div class="slotName">'+curW.roll.displayName+'</div><div class="bonusLine">'+formatBonusStats(curW.roll.stats)+'</div>';
 const renderSlot = (elId, title, eq, slotKey) => {
  const el = document.getElementById(elId);
  el.style.borderLeftColor = eq ? eq.color : '#607d91';
- el.innerHTML = eq ? '<div class="slotType">'+title.toUpperCase()+'</div><span class="rarityTag" style="color:'+eq.color+'">'+eq.rarity.name.toUpperCase()+'</span><div class="slotName">'+eq.name+'</div><div class="bonusLine">'+formatBonusStats(eq.stats)+'</div><button class="dropAction" onclick="dropEquippedItem(\''+slotKey+'\')">DROP</button>' : '<div class="slotType">'+title.toUpperCase()+'</div><div class="slotName">EMPTY</div><div class="bonusLine">No equipment installed</div>';
+ el.innerHTML = eq ? '<div class="slotType">'+title.toUpperCase()+'</div><span class="rarityTag">TIER '+(eq.tier || 1)+'</span><span class="rarityTag" style="color:'+eq.color+'">'+eq.rarity.name.toUpperCase()+'</span><div class="slotName">'+eq.name+'</div><div class="bonusLine">'+formatBonusStats(eq.stats)+'</div><button class="dropAction" onclick="dropEquippedItem(\''+slotKey+'\')">DROP</button>' : '<div class="slotType">'+title.toUpperCase()+'</div><div class="slotName">EMPTY</div><div class="bonusLine">No equipment installed</div>';
 };
 renderSlot('slotArmor','Armor',player.equipped.armor,'armor');
 renderSlot('slotBarrel','Barrel',player.equipped.barrel,'barrel');
 renderSlot('slotSub','Gadget',player.equipped.sub,'sub');
-const d = WEAPON_DEFS[player.curWeaponIdx];
+const d = getWeaponDef(player.curWeaponIdx);
 document.getElementById('weaponDetail').innerHTML = [ ['BASE DAMAGE',Math.round(35*d.dmgMult)],['CURRENT DAMAGE',stats.normalDmg],['ADS DAMAGE',stats.aimDmg],['MAGAZINE',curW.mag+' / '+stats.maxMag],['FIRE INTERVAL',stats.effectiveFireRate+' frames'],['RELOAD',d.reloadTime+' frames'],['SPREAD',d.spread.toFixed(3)],['BONUS LINES',curW.roll.rarity.statCount+' / 4'] ].map(([k,v])=>'<div class="weaponStat"><span>'+k+'</span><b>'+v+'</b></div>').join('');
 const bagListEl = document.getElementById('bagList');
 document.getElementById('bagCount').textContent = player.inventory.length+' / 9';
@@ -803,9 +863,10 @@ else bagListEl.innerHTML = player.inventory.map((g,idx) => {
  const isWeapon = g.type === 'weapon';
  const itemColor = isWeapon ? g.roll.rarity.color : g.color;
  const rarityName = isWeapon ? g.roll.rarity.name : g.rarity.name;
+ const tierLabel = 'TIER ' + (isWeapon ? (g.roll.tier || 1) : (g.tier || 1));
  const itemName = isWeapon ? g.roll.displayName : g.name;
  const itemStats = isWeapon ? formatBonusStats(g.roll.stats) : formatBonusStats(g.stats);
- return '<div class="bagItem" style="--rarity:'+itemColor+'"><div><strong><span style="color:'+itemColor+'">'+(idx<9?'['+(idx+1)+'] ':'')+rarityName.toUpperCase()+'</span> · '+(isWeapon?'WEAPON · ':'')+itemName+'</strong><small>'+itemStats+'</small></div><div class="itemActions"><button class="equipAction" onclick="equipFromBag('+idx+')">EQUIP</button><button class="dropAction" onclick="dropInventoryItem('+idx+')">DROP</button></div></div>';
+ return '<div class="bagItem" style="--rarity:'+itemColor+'"><div><strong><span style="color:'+itemColor+'">'+(idx<9?'['+(idx+1)+'] ':'')+tierLabel+' · '+rarityName.toUpperCase()+'</span> · '+(isWeapon?'WEAPON · ':'')+itemName+'</strong><small>'+itemStats+'</small></div><div class="itemActions"><button class="equipAction" onclick="equipFromBag('+idx+')">EQUIP</button><button class="dropAction" onclick="dropInventoryItem('+idx+')">DROP</button></div></div>';
 }).join('');
 }
 function openCampMode() {
@@ -873,7 +934,7 @@ keys[e.code] = false;
 });
 function startReload() {
 const wState = player.weapons[player.curWeaponIdx];
-const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wDef = getWeaponDef(player.curWeaponIdx);
 const maxMag = getWeaponMaxMag(player.curWeaponIdx);
 if (player.reloadTimer > 0) return;
 if (wState.mag >= maxMag) return;
@@ -890,7 +951,7 @@ updateUI();
 function shoot() {
 if (fireCooldown > 0 || player.reloadTimer > 0 || invOpen || campMode) return;
 const wState = player.weapons[player.curWeaponIdx];
-const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wDef = getWeaponDef(player.curWeaponIdx);
 const stats = getPlayerStats();
 if (wState.mag <= 0) {
 startReload();
@@ -985,7 +1046,7 @@ function update() {
 if (gameOver || invOpen || campMode) return;
 const stats = getPlayerStats();
 const wState = player.weapons[player.curWeaponIdx];
-const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wDef = getWeaponDef(player.curWeaponIdx);
 if (fireCooldown > 0) fireCooldown--;
 if (keys['Space'] && wDef.auto && fireCooldown === 0 && player.reloadTimer === 0) {
 shoot();
@@ -1377,7 +1438,7 @@ ctx.restore();
 }
 }
 function drawFirstPersonWeapon(gunX, gunY) {
-const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wDef = getWeaponDef(player.curWeaponIdx);
 const wRoll = player.weapons[player.curWeaponIdx].roll;
 const barrelColor = wRoll.rarity.rank > 0 ? wRoll.rarity.color : (player.equipped.barrel ? player.equipped.barrel.color : '#555');
 if (muzzleFlash > 0) {
@@ -1499,7 +1560,7 @@ draw3DItem(screenX, entry.dist, target, zoomScale);
 }
 }
 if (aimProgress > 0.05) {
-const isSniper = WEAPON_DEFS[player.curWeaponIdx].id === 'sniper';
+const isSniper = getWeaponDef(player.curWeaponIdx).id === 'sniper';
 const vig = ctx.createRadialGradient(
 SCREEN_W / 2, SCREEN_H / 2, SCREEN_H * (isSniper ? 0.2 : 0.25),
 SCREEN_W / 2, SCREEN_H / 2, SCREEN_W * (isSniper ? 0.52 : 0.65)
@@ -1537,7 +1598,7 @@ ctx.fillRect(miniOffsetX + player.x * miniScale - 2, miniOffsetY + player.y * mi
 const reloadOffset = player.reloadTimer > 0 ? Math.sin((player.reloadTimer / player.reloadMax) * Math.PI) * 75 : 0;
 const gunX = (SCREEN_W / 2 + 60) * (1 - aimProgress) + (SCREEN_W / 2 - 22) * aimProgress;
 const gunY = (SCREEN_H - 120) * (1 - aimProgress) + (SCREEN_H - 95) * aimProgress + gunRecoil + reloadOffset;
-if (!(player.isAiming && WEAPON_DEFS[player.curWeaponIdx].id === 'sniper')) {
+if (!(player.isAiming && getWeaponDef(player.curWeaponIdx).id === 'sniper')) {
 drawFirstPersonWeapon(gunX, gunY);
 }
 drawHitIndicators();
@@ -1549,7 +1610,7 @@ ctx.beginPath();
 ctx.arc(SCREEN_W / 2, SCREEN_H / 2, 18, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2);
 ctx.stroke();
 } else if (player.isAiming) {
-const isSniper = WEAPON_DEFS[player.curWeaponIdx].id === 'sniper';
+const isSniper = getWeaponDef(player.curWeaponIdx).id === 'sniper';
 ctx.strokeStyle = '#ff4444';
 ctx.lineWidth = isSniper ? 1.2 : 1.5;
 ctx.beginPath();
@@ -1620,7 +1681,7 @@ ctx.fillText('Press [Enter] to Restart', SCREEN_W / 2, SCREEN_H / 2 + 48);
 function updateUI() {
 const stats = getPlayerStats();
 const wState = player.weapons[player.curWeaponIdx];
-const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wDef = getWeaponDef(player.curWeaponIdx);
 enemyCountEl.textContent = enemies.filter(e => e.alive).length;
 scoreEl.textContent = score;
 hpTextEl.textContent = player.hp;
