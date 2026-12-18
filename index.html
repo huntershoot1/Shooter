@@ -547,10 +547,31 @@ const SUPABASE_URL = 'https://ozcznhiiskfpboezlukl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_NDVsI5fILNay7yDT8biLMg_XhoQWPGI';
 let kills = 0;
 let submittedRun = false;
-function getNickname(){ return localStorage.getItem('pss_nickname') || 'Guest'; }
-function updateGuestLabel(){ document.getElementById('guestLabel').textContent = getNickname().toUpperCase(); }
-function openNickname(){ const m=document.getElementById('nicknameModal'); document.getElementById('nicknameInput').value=getNickname()==='Guest'?'':getNickname(); m.style.display='flex'; }
-function saveNickname(){ const value=document.getElementById('nicknameInput').value.trim(); if(value.length<2||value.length>20){alert('Please enter a nickname between 2 and 20 characters.');return;} localStorage.setItem('pss_nickname',value); updateGuestLabel(); document.getElementById('nicknameModal').style.display='none'; }
+let guestNickname = 'Guest';
+function getNickname(){
+  try { guestNickname = localStorage.getItem('pss_nickname') || guestNickname; } catch(e) { console.warn('Nickname storage unavailable:', e); }
+  return guestNickname || 'Guest';
+}
+function updateGuestLabel(){ const el=document.getElementById('guestLabel'); if(el) el.textContent=getNickname().toUpperCase(); }
+function openNickname(){
+  const modal=document.getElementById('nicknameModal');
+  const input=document.getElementById('nicknameInput');
+  if(!modal || !input) return;
+  const saved=getNickname();
+  input.value=saved==='Guest'?'':saved;
+  modal.style.display='flex';
+  setTimeout(()=>input.focus(),50);
+}
+function saveNickname(){
+  const input=document.getElementById('nicknameInput');
+  const value=input ? input.value.trim() : '';
+  if(value.length<2||value.length>20){alert('Please enter a nickname between 2 and 20 characters.');if(input)input.focus();return;}
+  guestNickname=value;
+  try { localStorage.setItem('pss_nickname',value); } catch(e) { console.warn('Nickname could not be saved in this browser:',e); }
+  updateGuestLabel();
+  const modal=document.getElementById('nicknameModal');
+  if(modal) modal.style.display='none';
+}
 function openLeaderboard(){document.getElementById('leaderboardModal').style.display='flex';loadLeaderboard();}
 function closeLeaderboard(){document.getElementById('leaderboardModal').style.display='none';}
 async function loadLeaderboard(){
@@ -560,7 +581,8 @@ async function loadLeaderboard(){
 }
 async function submitRunScore(){if(submittedRun)return;submittedRun=true;try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({nickname:getNickname(),best_day:Math.max(1,day),score:Math.max(0,Math.floor(score)),kills:Math.max(0,kills)})});if(!r.ok)throw new Error('HTTP '+r.status);console.info('Leaderboard score submitted');}catch(e){console.warn('Leaderboard submission failed:',e);}}
 updateGuestLabel();
-if(!localStorage.getItem('pss_nickname')) setTimeout(openNickname,500);
+// Ask for a guest nickname immediately on every browser that has not saved one.
+if(getNickname()==='Guest') openNickname();
 
 function rollRarity(dayLevel) {
 const bonus = Math.min(20, (dayLevel - 1) * 2.5);
@@ -1852,10 +1874,28 @@ const ratio = Math.min(100, (player.hp / stats.maxHp) * 100);
 hpBarEl.style.width = ratio + '%';
 hpBarEl.style.background = ratio > 50 ? '#2ecc71' : ratio > 25 ? '#f1c40f' : '#e74c3c';
 }
+let gameLoopErrorShown = false;
 function gameLoop() {
-update();
-render();
-requestAnimationFrame(gameLoop);
+  try {
+    update();
+    render();
+    requestAnimationFrame(gameLoop);
+  } catch(error) {
+    console.error('PIXEL STRIKE SURVIVAL runtime error:', error);
+    if (!gameLoopErrorShown) {
+      gameLoopErrorShown = true;
+      displayCtx.fillStyle = '#080b0d';
+      displayCtx.fillRect(0,0,canvas.width,canvas.height);
+      displayCtx.fillStyle = '#ff6262';
+      displayCtx.font = 'bold 22px Arial';
+      displayCtx.textAlign = 'center';
+      displayCtx.fillText('GAME RUNTIME ERROR',canvas.width/2,canvas.height/2-24);
+      displayCtx.fillStyle = '#ffffff';
+      displayCtx.font = '13px monospace';
+      displayCtx.fillText(String(error && error.message ? error.message : error).slice(0,90),canvas.width/2,canvas.height/2+12);
+      displayCtx.fillText('Open browser console and share the error text.',canvas.width/2,canvas.height/2+38);
+    }
+  }
 }
 initGame();
 gameLoop();
