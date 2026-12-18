@@ -302,7 +302,7 @@
           <div class="sectionTitle">WEAPON ATTRIBUTES <span>LIVE STATS</span></div><div id="weaponDetail" class="weaponDetail"></div>
         </section>
         <section class="invSection"><div class="sectionTitle">BACKPACK <span id="bagCount">0 / 9</span></div>
-          <div class="bagHelp">Choose an item to equip it. Fuse two weapons of the same type to create a stronger weapon. Both materials are consumed.</div><div id="bagList" class="bagList"></div>
+          <div class="bagHelp">AUTO weapons fire while holding SPACE. SEMI-AUTO weapons fire once per tap. Fuse two matching weapons or matching gear pieces (same type) to upgrade Tier; both materials are consumed.</div><div id="bagList" class="bagList"></div>
         </section>
       </div>
     </div>
@@ -324,7 +324,7 @@
 <div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
 <div id="authModal" class="onlineModal" style="display:flex"><div class="onlinePanel"><h2 id="authTitle">SURVIVOR ACCOUNT</h2><p id="authDescription">Log in to continue your survival run.</p><label for="authNickname">NICKNAME</label><br><input id="authNickname" maxlength="20" autocomplete="username" placeholder="Your nickname"><br><label for="authPassword">PASSWORD</label><br><input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div id="authNameWrap" style="display:none"><label for="authConfirmPassword">CONFIRM PASSWORD</label><br><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Enter password again"><br></div><br><button id="authSubmit" onclick="submitAuth()">LOG IN</button> <button onclick="toggleAuthMode()" id="authSwitch">CREATE ACCOUNT</button><p id="authStatus" class="onlineNote" aria-live="polite"></p><p class="onlineNote">Your password is managed securely by Supabase Auth.</p></div></div>
 <div id="leaderboardModal" class="onlineModal"><div class="onlinePanel"><h2>GLOBAL SURVIVOR RANKING</h2><p>Players who survive to a higher Day are ranked higher.</p><div class="rankRow rankHead"><span>#</span><span>PLAYER</span><span>DAY</span><span>SCORE</span></div><div id="rankRows">Loading leaderboard...</div><p id="rankStatus" class="onlineNote"></p><button onclick="loadLeaderboard()">REFRESH</button> <button onclick="closeLeaderboard()">CLOSE</button><p class="onlineNote">Guest scores are submitted from the browser, so this casual leaderboard cannot fully prevent fraudulent score submissions.</p></div></div>
-<div id="controls">[WASD] Move | [&larr; / &rarr;] Turn | [E] ADS Aim | [Space] Fire | [R] Reload | [I] Inventory</div>
+<div id="controls">[WASD] Move | [&larr; / &rarr;] Turn | [E] ADS Aim | [Hold Space] AUTO / [Tap Space] SEMI | [R] Reload | [I] Inventory</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -444,6 +444,14 @@ sniper: [
 {name:'M24',damage:0.92,rate:0.88,mag:1.2,spread:0.88,recoil:0.9,reload:0.9},
 {name:'AWM',damage:1.28,rate:1.22,mag:0.8,spread:0.68,recoil:1.28,reload:1.15}
 ],
+smg: [
+{name:'MP5',damage:0.92,rate:0.82,mag:1.2,spread:0.9,recoil:0.82,reload:0.92},
+{name:'Vector',damage:0.82,rate:0.68,mag:0.9,spread:0.82,recoil:0.72,reload:0.88}
+],
+shotgun: [
+{name:'M870',damage:1.12,rate:1.12,mag:0.85,spread:0.9,recoil:1.1,reload:1.12},
+{name:'SPAS-12',damage:0.96,rate:0.82,mag:1.15,spread:0.82,recoil:0.92,reload:0.95}
+],
 minigun: [
 {name:'M249',damage:0.92,rate:0.82,mag:1.2,spread:0.92,recoil:0.92,reload:0.92},
 {name:'Vulcan',damage:1.08,rate:0.72,mag:1.5,spread:1.18,recoil:1.18,reload:1.15}
@@ -548,6 +556,12 @@ spread: 0.16,
 aimSpread: 0.09,
 recoil: 7,
 moveMult: 0.78
+}
+,{
+id:'smg',name:'SMG',ammoName:'9mm SMG Ammo',dropAmount:36,dmgMult:0.78,aimDmgMult:1.05,fireRate:5,auto:true,fireMode:'AUTO',baseMag:32,initReserve:96,reloadTime:52,aimFov:Math.PI/4.6,spread:0.15,aimSpread:0.08,recoil:8,moveMult:1.08
+},
+{
+id:'shotgun',name:'Shotgun',ammoName:'12 Gauge Shells',dropAmount:12,dmgMult:2.05,aimDmgMult:2.55,fireRate:30,auto:false,fireMode:'SEMI-AUTO',baseMag:6,initReserve:24,reloadTime:78,aimFov:Math.PI/5.2,spread:0.22,aimSpread:0.12,recoil:24,moveMult:0.94
 }
 ];
 let player, enemies, items, score, day, campMode, invOpen, gunRecoil, fireCooldown, muzzleFlash, animTime, damageFlash, healFlash, floatingTexts, hitIndicators, gameOver;
@@ -714,7 +728,7 @@ const tier = rollEquipmentTier(dayLevel);
 const tierMult = tierMultiplier(tier);
 const rarity = rollRarity(dayLevel);
 const baseNames = {
-armor: ['Tactical Vest', 'Ceramic Plate Armor', 'Spec-Ops Ballistic Suit'],
+armor: ['Light Recon Vest', 'Tactical Plate Carrier', 'Ceramic Heavy Armor', 'Spec-Ops Ballistic Suit', 'Reactive Combat Armor', 'Juggernaut Exosuit', 'Stealth Fiber Suit'],
 barrel: ['Rifled Precision Barrel', 'Heavy Suppressed Barrel', 'High-Velocity Rail Barrel'],
 sub: ['Extended Drum Module', 'Smart Targeting Optics', 'Tactical Combat Rig']
 };
@@ -725,9 +739,13 @@ stats.maxMag = Math.round(stats.maxMag * tierMult);
 stats.maxHp = Math.round(stats.maxHp * tierMult);
 stats.atk = Math.round(stats.atk * tierMult);
 stats.def = Math.round(stats.def * tierMult) + (slot === 'armor' ? Math.round((5 + dayLevel * 1.5) * rarity.mult * tierMult) : 0);
+const armorProfile = slot === 'armor' ? ({'Light Recon Vest':{def:5,hp:8,move:1.08},'Tactical Plate Carrier':{def:11,hp:20,move:1},'Ceramic Heavy Armor':{def:19,hp:34,move:0.91},'Spec-Ops Ballistic Suit':{def:15,hp:25,move:1.03},'Reactive Combat Armor':{def:22,hp:18,move:0.97},'Juggernaut Exosuit':{def:28,hp:55,move:0.82},'Stealth Fiber Suit':{def:9,hp:15,move:1.12}}[baseName]) : null;
+if (armorProfile) { stats.def += Math.round(armorProfile.def * rarity.mult * tierMult); stats.maxHp += Math.round(armorProfile.hp * rarity.mult * tierMult); stats.movePct = Math.round((armorProfile.move - 1) * 100); }
 return {
 id: Date.now() + Math.random(),
+gearId: slot + ':' + baseName,
 slot: slot,
+armorProfile: armorProfile,
 tier: tier,
 rarity: rarity,
 name: '[TIER ' + tier + '] [' + rarity.name + '] ' + baseName,
@@ -959,6 +977,29 @@ function fuseWeaponFromBag(index) {
   updateUI();
   renderInventoryUI();
 }
+function fuseGearFromBag(index) {
+  if(index<0||index>=player.inventory.length)return;
+  const material=player.inventory[index];
+  if(!material||material.type==='weapon')return;
+  const partnerIndex=player.inventory.findIndex((item,i)=>i!==index&&item.type!=='weapon'&&item.slot===material.slot&&item.gearId===material.gearId);
+  if(partnerIndex<0)return;
+  const partner=player.inventory[partnerIndex];
+  const bestTier=Math.max(material.tier||1,partner.tier||1);
+  const bestRank=Math.max(material.rarity.rank||0,partner.rarity.rank||0);
+  const resultTier=bestTier<10?bestTier+1:10;
+  const resultRank=bestTier>=10?Math.min(RARITIES.length-1,bestRank+1):bestRank;
+  const rarity=RARITIES[resultRank], tierMult=tierMultiplier(Math.min(3,resultTier));
+  const stats={};
+  for(const key of ['fireRatePct','maxMag','maxHp','atk','def']) stats[key]=Math.round(Math.max(material.stats[key]||0,partner.stats[key]||0)*1.2);
+  const baseArmor=material.armorProfile;
+  if(baseArmor&&material.slot==='armor') stats.def+=Math.round(3*tierMult);
+  const fused={...material,id:Date.now()+Math.random(),tier:resultTier,rarity,color:rarity.color,stats,
+    name:'[TIER '+resultTier+'] ['+rarity.name+'] '+material.gearId.split(':').slice(1).join(':')};
+  [index,partnerIndex].sort((a,b)=>b-a).forEach(i=>player.inventory.splice(i,1));
+  player.inventory.push(fused);
+  floatingTexts.push({text:'ARMOR / GEAR FUSED! TIER '+resultTier,x:SCREEN_W/2,y:SCREEN_H/2-38,alpha:1,color:'#ffe08a'});
+  updateUI();renderInventoryUI();
+}
 function getDropPosition() {
   let x = player.x + Math.cos(player.angle) * 1.25;
   let y = player.y + Math.sin(player.angle) * 1.25;
@@ -1026,8 +1067,8 @@ else bagListEl.innerHTML = player.inventory.map((g,idx) => {
  const tierLabel = 'TIER ' + (isWeapon ? (g.roll.tier || 1) : (g.tier || 1));
  const itemName = isWeapon ? g.roll.displayName : g.name;
  const itemStats = isWeapon ? formatBonusStats(g.roll.stats) : formatBonusStats(g.stats);
- const hasMatch = isWeapon && player.inventory.some((other,j)=>j!==idx && other.type==='weapon' && other.wIdx===g.wIdx);
- const fuseButton = isWeapon ? '<button class="fuseAction" '+(hasMatch?'':'disabled')+' onclick="fuseWeaponFromBag('+idx+')">'+(hasMatch?'FUSE +1':'NEED MATCH')+'</button>' : '';
+ const hasMatch = isWeapon ? player.inventory.some((other,j)=>j!==idx && other.type==='weapon' && other.wIdx===g.wIdx) : player.inventory.some((other,j)=>j!==idx && other.type!=='weapon' && other.slot===g.slot && other.gearId===g.gearId);
+ const fuseButton = '<button class="fuseAction" '+(hasMatch?'':'disabled')+' onclick="'+(isWeapon?'fuseWeaponFromBag':'fuseGearFromBag')+'('+idx+')">'+(hasMatch?'FUSE +1':'NEED MATCH')+'</button>';
  return '<div class="bagItem" style="--rarity:'+itemColor+'"><div><strong><span style="color:'+itemColor+'">'+(idx<9?'['+(idx+1)+'] ':'')+tierLabel+' · '+rarityName.toUpperCase()+'</span> · '+(isWeapon?'WEAPON · ':'')+itemName+'</strong><small>'+itemStats+'</small></div><div class="itemActions">'+fuseButton+'<button class="equipAction" onclick="equipFromBag('+idx+')">EQUIP</button><button class="dropAction" onclick="dropInventoryItem('+idx+')">DROP</button></div></div>';
 }).join('');
 }
@@ -1920,7 +1961,7 @@ scoreEl.textContent = score;
 hpTextEl.textContent = player.hp;
 maxHpTextEl.textContent = stats.maxHp;
 dayTextEl.textContent = day;
-weaponNameTextEl.textContent = wState.roll.displayName;
+weaponNameTextEl.textContent = '[' + (wDef.fireMode || (wDef.auto ? 'AUTO' : 'SEMI-AUTO')) + '] ' + wState.roll.displayName;
 weaponNameTextEl.style.color = wState.roll.rarity.color;
 magTextEl.textContent = wState.mag;
 reserveTextEl.textContent = wState.reserve;
