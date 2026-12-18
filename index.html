@@ -1530,78 +1530,62 @@ function drawFirstPersonWeapon(gunX, gunY) {
  const def=getWeaponDef(player.curWeaponIdx), roll=player.weapons[player.curWeaponIdx].roll;
  const rarity=roll.rarity.rank>0?roll.rarity.color:(player.equipped.barrel?player.equipped.barrel.color:'#687780');
  const kind=def.id, kick=muzzleFlash>0?3:0;
- ctx.save();ctx.translate(Math.round(gunX),Math.round(gunY+kick));
+ ctx.save();
+ ctx.translate(Math.round(gunX),Math.round(gunY+kick));
  ctx.imageSmoothingEnabled=false;
  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
- const poly=(points,color,edge='#080d12')=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.stroke();};
- const metal=(x,y,w,h)=>{rect(x,y,w,h,'#111820');rect(x+3,y+2,w-6,h-4,'#53636c');rect(x+4,y+3,Math.max(2,w*.22),h-6,'#aab7bc');rect(x+w*.72,y+3,Math.max(2,w*.18),h-6,'#293943');rect(x+5,y+4,w-10,3,'#d0d9dc');};
- const grip=(x,y,w,h)=>{poly([[x,y],[x+w,y+2],[x+w-4,y+h],[x+4,y+h-3]],'#202a30');rect(x+4,y+9,w-9,5,'#59656b');for(let i=0;i<6;i++)rect(x+5,y+17+i*9,w-11,3,'#0c1318');rect(x+5,y+17,w-11,3,'#69747a');};
- // Blocky sleeve and glove, kept behind the gun.
- poly([[18,82],[60,70],[91,101],[119,183],[91,235],[8,235],[-5,181]],'#25352d','#101a15');
- poly([[25,96],[59,88],[82,119],[103,180],[77,202],[35,165]],'#52634e','#17231b');
- rect(35,112,26,10,'#758365');rect(44,125,30,8,'#394b3b');rect(31,151,43,7,'#1a2820');
- // Weapon silhouettes: pixel-stepped outlines with separate light and shadow planes.
+ const poly=(points,color,edge='#080d12')=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();};
+ // Forearm sits behind the weapon and follows one clean diagonal.
+ poly([[52,92],[91,108],[119,177],[105,230],[42,230],[24,174]],'#26372f','#101a15');
+ poly([[59,111],[87,123],[103,177],[91,202],[53,181],[40,145]],'#52634e','#17231b');
+ // A single straight, centered weapon silhouette: barrel, receiver and magazine.
  if(kind==='pistol'){
-  poly([[13,18],[23,7],[26,-20],[59,-20],[63,1],[57,24],[55,67],[48,91],[23,91],[17,70]],'#34434b');
-  metal(30,-49,21,75);rect(34,-54,13,8,'#9aa8ad');rect(35,-46,8,63,'#c0c9cc');
-  poly([[20,9],[48,3],[56,22],[50,45],[22,43]],'#65747b');rect(24,14,25,5,'#9aa8ad');
-  grip(19,42,31,72);rect(24,49,19,5,'#52616a');
-  rect(32,-64,13,10,'#1a252c');rect(35,-61,7,4,'#7ed1d2');
- }else if(kind==='sniper'){
-  poly([[2,16],[18,0],[63,-5],[77,12],[72,49],[54,68],[18,62],[5,43]],'#2c3941');
-  grip(26,48,34,92);metal(30,-122,21,125);
-  rect(23,-91,35,12,'#10181e');rect(26,-88,29,5,'#697981');
-  poly([[12,-52],[17,-68],[65,-68],[71,-53],[66,-38],[17,-38]],'#17232b');
-  rect(17,-64,49,8,'#788991');rect(21,-62,40,4,'#51a6b2');rect(26,-60,25,2,'#b1e3dc');
-  rect(36,-77,12,8,'#202d34');
- }else if(kind==='minigun'){
-  poly([[-13,12],[-4,-8],[68,-8],[84,13],[79,82],[54,106],[2,94],[-12,67]],'#2a373e');
-  grip(6,66,31,87);
-  for(let i=0;i<3;i++){const x=8+i*23;metal(x,-91,13,158);rect(x+4,-85,5,143,'#111a20');rect(x+2,-87,8,5,'#c0c9cc');}
-  rect(-10,-27,88,14,'#111a20');rect(-8,-24,84,7,'#75858c');rect(-10,14,88,13,'#111a20');rect(-7,17,82,6,'#5d6c74');
-  poly([[0,-7],[12,-26],[65,-26],[78,-7],[70,29],[8,29]],'#44535a');
+   poly([[13,18],[22,5],[63,5],[73,21],[65,63],[51,78],[19,69]],'#26343b');
+   rect(32,-45,20,54,'#111a20');rect(35,-43,13,50,'#87969d');rect(39,-51,6,8,'#b8c6ca');
+   rect(19,8,47,30,'#53636b');rect(23,12,39,6,'#aab7bc');
+   poly([[25,39],[57,39],[54,103],[46,113],[30,107]],'#202a30');
+   for(let y=53;y<99;y+=10)rect(33,y,15,3,'#59666d');
  }else{
-  // Rifle: stock, receiver, handguard, top rail and optic.
-  poly([[0,22],[11,9],[39,8],[50,27],[43,65],[18,74],[2,55]],'#51402d');rect(6,20,32,8,'#816347');rect(7,34,29,5,'#30271f');
-  grip(24,59,33,95);
-  poly([[8,13],[22,-7],[69,-9],[84,12],[77,60],[55,77],[17,63]],'#293840');
-  rect(16,4,55,13,'#66767d');rect(18,7,48,4,'#a0adb1');rect(18,20,51,25,'#394951');rect(23,24,39,5,'#75858b');
-  metal(32,-112,18,108);rect(35,-119,12,10,'#18242b');rect(38,-116,6,4,'#aab7bc');
-  rect(13,-5,60,10,'#111a20');rect(17,-2,52,4,'#8b999e');
-  poly([[34,-53],[40,-62],[59,-62],[65,-52],[61,-37],[38,-37]],'#18252d');rect(40,-55,18,5,'#63aeb8');rect(43,-54,11,2,'#b0e5dc');
+   // Straight barrel and continuous handguard.
+   rect(34,-128,18,94,'#101820');
+   rect(38,-124,10,87,'#8b9ba2');
+   rect(32,-134,22,8,'#17232a');rect(38,-139,10,5,'#a8b7bd');
+   rect(25,-42,36,10,'#101820');rect(28,-39,30,4,'#7d8d94');
+   rect(22,-32,42,77,'#293840');
+   rect(27,-28,32,65,'#53636b');
+   rect(29,-25,7,58,'#aab7bc');
+   rect(51,-24,7,55,'#202d34');
+   // Straight top rail and simple optic.
+   rect(25,-47,36,5,'#0b1319');rect(29,-46,28,2,rarity);
+   if(kind==='sniper'){
+     rect(29,-77,29,8,'#111a20');rect(33,-75,21,4,'#657780');
+     rect(36,-72,15,2,'#70c5d0');
+   }else if(kind==='minigun'){
+     // Compact parallel barrels remain perfectly vertical.
+     rect(17,-120,7,93,'#17232a');rect(65,-120,7,93,'#17232a');
+     rect(19,-116,3,84,'#829198');rect(67,-116,3,84,'#829198');
+     rect(16,-127,57,8,'#111a20');rect(20,-125,49,3,rarity);
+   }else{
+     // Clean handguard vents.
+     for(let y=-18;y<31;y+=10){rect(31,y,24,3,'#172229');rect(34,y+1,17,1,'#7d8d94');}
+   }
+   // Receiver, trigger guard and pistol grip.
+   rect(19,43,48,29,'#1c292f');rect(24,47,38,5,'#819198');
+   poly([[37,67],[57,67],[60,108],[52,119],[36,111]],'#202a30');
+   rect(41,76,13,4,'#68777e');rect(42,88,12,3,'#11191f');
+   // Straight, centered magazine with evenly spaced ribs.
+   poly([[26,70],[61,70],[59,165],[54,174],[31,174]],'#101820');
+   rect(31,74,25,94,'#303c43');rect(34,78,4,83,'#68777e');
+   for(let y=91;y<157;y+=16){rect(37,y,16,5,'#172229');rect(38,y+1,14,2,'#596970');}
+   rect(34,166,20,7,'#0b1217');
  }
- // Chunky rarity stripe and pixel bolts.
- rect(25,kind==='pistol'?-3:-13,kind==='minigun'?49:35,5,'#0b1116');
- rect(28,kind==='pistol'?-2:-12,kind==='minigun'?43:29,2,rarity);
- for(const p of [[24,26],[57,26],[24,48],[57,48]]){rect(p[0],p[1],5,5,'#11191f');rect(p[0]+1,p[1]+1,2,2,'#c3ced1');}
- rect(18,15,5,3,'#a9b7bc');rect(63,14,5,3,'#11191f');
- // Sharper weapon identity: bold receiver plates, a readable top rail and model-specific details.
- const accent = roll.rarity.rank >= 3 ? rarity : (kind==='sniper' ? '#63c7d8' : kind==='minigun' ? '#e0a13b' : '#9bc2cf');
- rect(20,-8,kind==='minigun'?58:43,5,'#0a1117');
- rect(22,-7,kind==='minigun'?54:39,2,accent);
- if(kind==='pistol'){
-   rect(28,24,24,7,'#18242a'); rect(31,26,17,2,accent);
-   rect(19,67,28,5,'#10191e'); rect(25,74,17,3,'#75858b');
- }else if(kind==='sniper'){
-   rect(18,-111,45,7,'#101820'); rect(22,-109,37,3,accent);
-   rect(4,33,73,8,'#151f26'); rect(10,36,59,3,'#6e7e86');
-   rect(40,-72,17,7,'#0b1218'); rect(43,-70,11,3,accent);
- }else if(kind==='minigun'){
-   rect(-13,-37,91,9,'#101820'); rect(-9,-34,83,3,accent);
-   rect(-5,48,77,8,'#18242b'); rect(0,51,67,3,'#7b8b91');
-   for(let i=0;i<4;i++){rect(-5+i*20,-76,7,7,'#101820');rect(-4+i*20,-75,4,4,accent);}
- }else{
-   // Long ventilated handguard and a clearly visible magazine.
-   rect(4,8,26,39,'#1a252b'); rect(7,12,20,4,accent);
-   for(let i=0;i<4;i++)rect(8,21+i*6,17,2,'#10151a');
-   poly([[42,43],[65,43],[69,82],[61,91],[44,84]],'#202b31');
-   rect(47,51,15,4,'#71838b'); rect(49,61,11,3,accent);
-   rect(24,-24,42,5,'#111a20'); rect(29,-22,32,2,accent);
+ // Small, aligned rarity marker; no decorative shapes cross the silhouette.
+ rect(25,kind==='pistol'?-7:-13,kind==='minigun'?48:36,4,'#0b1116');
+ rect(28,kind==='pistol'?-6:-12,kind==='minigun'?42:30,2,rarity);
+ if(muzzleFlash>0){
+   rect(36,-153,12,12,'#fff2a0');rect(27,-145,8,8,'#ffb52e');
+   rect(49,-146,8,8,'#ffcf48');rect(39,-165,6,12,'#fff5b0');
  }
- // Pixel-art muzzle flash.
- if(muzzleFlash>0){rect(32,-142,18,13,'#fff5b0');rect(24,-132,10,10,'#ffb52e');rect(49,-136,11,9,'#ffcf48');rect(36,-157,8,13,'#fff2a0');rect(18,-145,9,7,'#ff8b24');rect(54,-148,9,7,'#ff8b24');}
- // Dark offset edge creates a compact 2.5D silhouette without smooth gradients.
- rect(-2,225,94,8,'rgba(0,0,0,.18)');
  ctx.restore();
 }
 
