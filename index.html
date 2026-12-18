@@ -1504,80 +1504,72 @@ ctx.restore();
 }
 }
 function drawFirstPersonWeapon(gunX, gunY) {
-const wDef = getWeaponDef(player.curWeaponIdx);
-const wRoll = player.weapons[player.curWeaponIdx].roll;
-const barrelColor = wRoll.rarity.rank > 0 ? wRoll.rarity.color : (player.equipped.barrel ? player.equipped.barrel.color : '#555');
-if (muzzleFlash > 0) {
-ctx.fillStyle = wDef.id === 'sniper' ? '#a569bd' : '#ffdd44';
-ctx.beginPath();
-ctx.arc(gunX + 22, gunY - 12, player.isAiming ? 20 : 28, 0, Math.PI * 2);
-ctx.fill();
+ const wDef=getWeaponDef(player.curWeaponIdx), wRoll=player.weapons[player.curWeaponIdx].roll;
+ const rarityColor=wRoll.rarity.rank>0?wRoll.rarity.color:(player.equipped.barrel?player.equipped.barrel.color:'#687780');
+ const kind=wDef.id, recoil=muzzleFlash>0?2:0;
+ ctx.save();
+ // Soft weapon shadow gives the first-person model depth.
+ ctx.translate(gunX,gunY+recoil);
+ ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=18;ctx.shadowOffsetX=8;ctx.shadowOffsetY=12;
+ const poly=(pts,fill,stroke)=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}};
+ const metal=(x,y,w,h,light='#71818a',dark='#18232b')=>{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#c1cbd0');g.addColorStop(.13,light);g.addColorStop(.48,'#46545d');g.addColorStop(.78,dark);g.addColorStop(1,'#0c1218');ctx.fillStyle=g;ctx.fillRect(x,y,w,h);};
+ const grip=(x,y,w,h)=>{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#59636a');g.addColorStop(.35,'#252d33');g.addColorStop(1,'#080d12');poly([[x,y],[x+w,y+3],[x+w-3,y+h],[x+3,y+h-4]],g,'#070b0f');ctx.save();ctx.strokeStyle='rgba(170,185,190,.25)';ctx.lineWidth=1;for(let k=0;k<6;k++){ctx.beginPath();ctx.moveTo(x+4,y+12+k*8);ctx.lineTo(x+w-5,y+17+k*8);ctx.stroke();}ctx.restore();};
+ // Supporting gloved hand and forearm, rendered behind the weapon.
+ ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
+ const arm=ctx.createLinearGradient(24,90,105,190);arm.addColorStop(0,'#68746b');arm.addColorStop(.45,'#303b35');arm.addColorStop(1,'#111a18');
+ poly([[25,SCREEN_H*.42],[75,SCREEN_H*.39],[122,SCREEN_H*.72],[100,SCREEN_H+30],[12,SCREEN_H+30]],arm,'#101714');
+ poly([[30,SCREEN_H*.46],[74,SCREEN_H*.44],[104,SCREEN_H*.7],[83,SCREEN_H*.78],[42,SCREEN_H*.65]],'#48554b','#17201b');
+ // Receiver and barrel geometry differ by weapon class.
+ if(kind==='pistol'){
+  poly([[16,18],[31,4],[40,-20],[57,-20],[61,4],[55,25],[52,76],[39,96],[20,91],[13,64]],'#202c35','#080d12');
+  metal(30,-43,20,78,'#8999a2','#17232c');
+  poly([[27,-43],[30,-51],[50,-51],[53,-43]],'#a9b6bc','#121a20');
+  poly([[20,5],[48,0],[55,20],[48,44],[22,43]],'#596973','#101820');
+  grip(19,39,30,77);
+  metal(33,-61,12,20,'#9aaab1','#26343c');
+ }else if(kind==='sniper'){
+  poly([[4,15],[25,-5],[65,-7],[75,13],[69,54],[43,69],[18,59]],'#27343d','#080d12');
+  grip(26,48,34,94);
+  metal(29,-116,23,119,'#9aa8ae','#121a20');
+  metal(24,-91,34,12,'#202a31','#05090d');
+  // Scope with raised rings and glass.
+  poly([[12,-52],[16,-67],[65,-67],[70,-52],[64,-39],[18,-39]],'#131d25','#05090d');
+  metal(17,-65,48,8,'#82939c','#111a21');
+  const glass=ctx.createLinearGradient(18,-61,62,-43);glass.addColorStop(0,'#a6f3f0');glass.addColorStop(.5,'#276c80');glass.addColorStop(1,'#101d2b');
+  ctx.fillStyle=glass;ctx.fillRect(21,-59,39,5);
+ }else if(kind==='minigun'){
+  poly([[-12,10],[5,-9],[67,-10],[82,15],[76,86],[51,108],[4,91]],'#26333b','#080d12');
+  grip(7,66,30,88);
+  for(let j=0;j<3;j++){const x=8+j*22+Math.sin(animTime*8+j)*1.5;metal(x,-86,13,150,'#9ca9af','#111a21');ctx.fillStyle='#080d12';ctx.fillRect(x+3,-82,7,140);}
+  metal(-8,-24,85,13,'#64747c','#111a20');metal(-8,14,85,12,'#596971','#0b1116');
+  poly([[0,-8],[12,-24],[63,-24],[76,-8],[68,30],[8,30]],'#3e4c54','#10171c');
+ }else{
+  // Assault rifle / battle rifle: stock, angled receiver, handguard and long barrel.
+  poly([[1,24],[18,8],[38,7],[49,25],[42,65],[18,73],[2,55]],'#4b3e30','#15120e');
+  grip(24,59,33,95);
+  poly([[8,12],[26,-7],[69,-8],[82,13],[74,62],[52,77],[18,61]],'#25333b','#070c10');
+  metal(31,-104,19,104,'#89989f','#111a20');
+  poly([[22,-18],[27,-29],[66,-29],[73,-15],[67,13],[26,15]],'#4b5a62','#101820');
+  metal(13,-4,58,10,'#84939a','#18232b');
+  // Top rail and mounted optic.
+  metal(30,-38,32,7,'#a5b0b5','#10171d');
+  poly([[36,-54],[42,-61],[57,-61],[63,-54],[60,-38],[39,-38]],'#17232b','#05090d');
+  ctx.fillStyle='#55c5d1';ctx.fillRect(43,-55,12,3);
+ }
+ // Weapon-specific rarity accents, machined seams, bolts and edge highlights.
+ ctx.shadowBlur=0;
+ const accent=ctx.createLinearGradient(-5,0,80,0);accent.addColorStop(0,rarityColor);accent.addColorStop(.5,'#e3edf0');accent.addColorStop(1,rarityColor);
+ ctx.fillStyle=accent;ctx.fillRect(27,kind==='pistol'?-2:-13,kind==='minigun'?48:35,3);
+ ctx.strokeStyle='rgba(220,235,240,.55)';ctx.lineWidth=1;
+ ctx.beginPath();ctx.moveTo(18,18);ctx.lineTo(26,8);ctx.lineTo(59,8);ctx.stroke();
+ for(const p of [[24,25],[57,25],[24,49],[58,49]]){ctx.fillStyle='#aebbc0';ctx.beginPath();ctx.arc(p[0],p[1],2.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26343b';ctx.beginPath();ctx.arc(p[0]-.5,p[1]-.5,.8,0,Math.PI*2);ctx.fill();}
+ // Muzzle flash and sparks.
+ if(muzzleFlash>0){const flash=ctx.createRadialGradient(40,-115,2,40,-115,34);flash.addColorStop(0,'#fffbd0');flash.addColorStop(.35,'#ffcf54');flash.addColorStop(1,'rgba(255,100,20,0)');ctx.fillStyle=flash;ctx.beginPath();ctx.arc(40,-115,34,0,Math.PI*2);ctx.fill();poly([[40,-145],[47,-119],[65,-128],[52,-108],[70,-99],[46,-101],[39,-80],[34,-103],[15,-95],[29,-113],[14,-126],[35,-119]],'#fff0a0');}
+ // Final cool rim light sells the metallic 3D surface.
+ ctx.strokeStyle='rgba(190,220,230,.22)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(29,-95);ctx.lineTo(29,-25);ctx.lineTo(23,10);ctx.stroke();
+ ctx.restore();
 }
-if (wDef.id === 'pistol') {
-ctx.fillStyle = '#2c3e50';
-ctx.fillRect(gunX + 8, gunY + 25, 28, 105);
-ctx.fillStyle = barrelColor;
-ctx.fillRect(gunX + 12, gunY + 10, 20, 65);
-ctx.fillStyle = '#00ffff';
-ctx.fillRect(gunX + 20, gunY + 5, 4, 6);
-} else if (wDef.id === 'ar') {
-if (player.equipped.sub) {
-ctx.fillStyle = '#e67e22';
-ctx.fillRect(gunX - 10, gunY + 45, 14, 38);
-}
-ctx.fillStyle = '#222';
-ctx.fillRect(gunX, gunY, 45, 130);
-ctx.fillStyle = barrelColor;
-ctx.fillRect(gunX + 10, gunY - 16, 25, 96);
-ctx.fillStyle = '#00ffff';
-ctx.fillRect(gunX + 20, gunY - 21, 5, 7);
-} else if (wDef.id === 'rifle') {
-ctx.fillStyle = '#5d4037';
-ctx.fillRect(gunX + 4, gunY + 15, 36, 115);
-ctx.fillStyle = barrelColor;
-ctx.fillRect(gunX + 14, gunY - 32, 16, 110);
-ctx.fillStyle = '#2ecc71';
-ctx.fillRect(gunX + 20, gunY - 36, 4, 6);
-} else if (wDef.id === 'sniper') {
-ctx.fillStyle = '#1b2631';
-ctx.fillRect(gunX + 2, gunY + 10, 40, 120);
-ctx.fillStyle = barrelColor;
-ctx.fillRect(gunX + 15, gunY - 48, 14, 125);
-ctx.fillStyle = '#111';
-ctx.fillRect(gunX + 9, gunY - 8, 26, 48);
-ctx.strokeStyle = barrelColor;
-ctx.lineWidth = 2;
-ctx.strokeRect(gunX + 9, gunY - 8, 26, 48);
-} else if (wDef.id === 'minigun') {
-const spin = (animTime * 8) % 10;
-ctx.fillStyle = '#1c2833';
-ctx.fillRect(gunX - 14, gunY + 15, 72, 115);
-ctx.fillStyle = '#7f8c8d';
-ctx.fillRect(gunX - 8 + spin * 0.4, gunY - 24, 12, 95);
-ctx.fillRect(gunX + 16, gunY - 28, 12, 100);
-ctx.fillRect(gunX + 40 - spin * 0.4, gunY - 24, 12, 95);
-ctx.fillStyle = barrelColor;
-ctx.fillRect(gunX - 10, gunY - 12, 64, 8);
-ctx.fillRect(gunX - 10, gunY + 12, 64, 8);
-}
-// Add crisp pixel-art receiver details, rails, sights and grip texture to every held weapon.
-ctx.save();
-ctx.lineWidth = 2;
-ctx.strokeStyle = 'rgba(5,10,14,.95)';
-ctx.strokeRect(gunX + 2, gunY + 8, wDef.id === 'minigun' ? 48 : 40, 112);
-ctx.fillStyle = '#111820';
-ctx.fillRect(gunX + 5, gunY + 30, wDef.id === 'minigun' ? 38 : 32, 8);
-ctx.fillStyle = '#60717a';
-ctx.fillRect(gunX + 7, gunY + 12, wDef.id === 'minigun' ? 36 : 28, 3);
-ctx.fillStyle = barrelColor;
-ctx.fillRect(gunX + 17, gunY - 2, 8, 4);
-ctx.fillStyle = '#aebbc0';
-ctx.fillRect(gunX + 10, gunY + 48, 3, 3);
-ctx.fillRect(gunX + 29, gunY + 48, 3, 3);
-ctx.fillStyle = '#0b1117';
-for(let gripLine=0;gripLine<5;gripLine++) ctx.fillRect(gunX + 10, gunY + 91 + gripLine*5, 22, 2);
-ctx.restore();
-}
+
 function render() {
 const ceilGrad = ctx.createLinearGradient(0, 0, 0, SCREEN_H / 2);
 ceilGrad.addColorStop(0, '#111');
