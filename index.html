@@ -1516,9 +1516,9 @@ function drawFirstPersonWeapon(gunX, gunY) {
  const grip=(x,y,w,h)=>{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#59636a');g.addColorStop(.35,'#252d33');g.addColorStop(1,'#080d12');poly([[x,y],[x+w,y+3],[x+w-3,y+h],[x+3,y+h-4]],g,'#070b0f');ctx.save();ctx.strokeStyle='rgba(170,185,190,.25)';ctx.lineWidth=1;for(let k=0;k<6;k++){ctx.beginPath();ctx.moveTo(x+4,y+12+k*8);ctx.lineTo(x+w-5,y+17+k*8);ctx.stroke();}ctx.restore();};
  // Supporting gloved hand and forearm, rendered behind the weapon.
  ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
- const arm=ctx.createLinearGradient(24,90,105,190);arm.addColorStop(0,'#68746b');arm.addColorStop(.45,'#303b35');arm.addColorStop(1,'#111a18');
- poly([[25,SCREEN_H*.42],[75,SCREEN_H*.39],[122,SCREEN_H*.72],[100,SCREEN_H+30],[12,SCREEN_H+30]],arm,'#101714');
- poly([[30,SCREEN_H*.46],[74,SCREEN_H*.44],[104,SCREEN_H*.7],[83,SCREEN_H*.78],[42,SCREEN_H*.65]],'#48554b','#17201b');
+ const arm=ctx.createLinearGradient(24,90,105,230);arm.addColorStop(0,'#68746b');arm.addColorStop(.45,'#303b35');arm.addColorStop(1,'#111a18');
+ poly([[18,82],[64,67],[108,166],[82,238],[-5,238]],arm,'#101714');
+ poly([[24,102],[67,91],[96,166],[76,195],[35,166]],'#48554b','#17201b');
  // Receiver and barrel geometry differ by weapon class.
  if(kind==='pistol'){
   poly([[16,18],[31,4],[40,-20],[57,-20],[61,4],[55,25],[52,76],[39,96],[20,91],[13,64]],'#202c35','#080d12');
