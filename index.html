@@ -321,11 +321,12 @@
     </div>
   </div>
 </div>
-<div class="onlineBar"><span id="guestLabel">GUEST</span><button onclick="openNickname()">NICKNAME</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
-<div id="nicknameModal" class="onlineModal"><div class="onlinePanel"><h2>SURVIVOR ID</h2><p>Choose a guest nickname to display on the online leaderboard.</p><input id="nicknameInput" maxlength="20" minlength="2" placeholder="2~20 characters"><button onclick="saveNickname()">SAVE</button><p class="onlineNote">Your guest name is saved in this browser. No account is required.</p></div></div>
+<div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
+<div id="authModal" class="onlineModal" style="display:flex"><div class="onlinePanel"><h2 id="authTitle">SURVIVOR ACCOUNT</h2><p id="authDescription">Log in to continue your survival run.</p><label for="authEmail">EMAIL</label><br><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"><br><label for="authPassword">PASSWORD</label><br><input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div id="authNameWrap" style="display:none"><label for="authDisplayName">PLAYER NAME</label><br><input id="authDisplayName" maxlength="20" placeholder="2~20 characters"></div><br><button id="authSubmit" onclick="submitAuth()">LOG IN</button> <button onclick="toggleAuthMode()" id="authSwitch">CREATE ACCOUNT</button><p id="authStatus" class="onlineNote" aria-live="polite"></p><p class="onlineNote">Your password is managed securely by Supabase Auth.</p></div></div>
 <div id="leaderboardModal" class="onlineModal"><div class="onlinePanel"><h2>GLOBAL SURVIVOR RANKING</h2><p>Players who survive to a higher Day are ranked higher.</p><div class="rankRow rankHead"><span>#</span><span>PLAYER</span><span>DAY</span><span>SCORE</span></div><div id="rankRows">Loading leaderboard...</div><p id="rankStatus" class="onlineNote"></p><button onclick="loadLeaderboard()">REFRESH</button> <button onclick="closeLeaderboard()">CLOSE</button><p class="onlineNote">Guest scores are submitted from the browser, so this casual leaderboard cannot fully prevent fraudulent score submissions.</p></div></div>
 <div id="controls">[WASD] Move | [&larr; / &rarr;] Turn | [E] ADS Aim | [Space] Fire | [R] Reload | [I] Inventory</div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const canvas = document.getElementById('gameCanvas');
 const displayCtx = canvas.getContext('2d');
@@ -548,30 +549,51 @@ const SUPABASE_KEY = 'sb_publishable_NDVsI5fILNay7yDT8biLMg_XhoQWPGI';
 let kills = 0;
 let submittedRun = false;
 let guestNickname = 'Guest';
-function getNickname(){
-  try { guestNickname = localStorage.getItem('pss_nickname') || guestNickname; } catch(e) { console.warn('Nickname storage unavailable:', e); }
-  return guestNickname || 'Guest';
+const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let authMode = 'login';
+let currentAuthUser = null;
+function getNickname(){ return guestNickname || 'Guest'; }
+function updateGuestLabel(){ const el=document.getElementById('guestLabel'); if(el) el.textContent=currentAuthUser ? getNickname().toUpperCase() : 'NOT SIGNED IN'; }
+function openAuth(){ document.getElementById('authModal').style.display='flex'; }
+function toggleAuthMode(){
+ authMode=authMode==='login'?'signup':'login';
+ document.getElementById('authTitle').textContent=authMode==='login'?'SURVIVOR ACCOUNT':'CREATE SURVIVOR ACCOUNT';
+ document.getElementById('authDescription').textContent=authMode==='login'?'Log in to continue your survival run.':'Create an account to save your survivor identity.';
+ document.getElementById('authNameWrap').style.display=authMode==='signup'?'block':'none';
+ document.getElementById('authSubmit').textContent=authMode==='login'?'LOG IN':'CREATE ACCOUNT';
+ document.getElementById('authSwitch').textContent=authMode==='login'?'CREATE ACCOUNT':'BACK TO LOGIN';
+ document.getElementById('authPassword').autocomplete=authMode==='login'?'current-password':'new-password';
+ document.getElementById('authStatus').textContent='';
 }
-function updateGuestLabel(){ const el=document.getElementById('guestLabel'); if(el) el.textContent=getNickname().toUpperCase(); }
-function openNickname(){
-  const modal=document.getElementById('nicknameModal');
-  const input=document.getElementById('nicknameInput');
-  if(!modal || !input) return;
-  const saved=getNickname();
-  input.value=saved==='Guest'?'':saved;
-  modal.style.display='flex';
-  setTimeout(()=>input.focus(),50);
+async function submitAuth(){
+ const email=document.getElementById('authEmail').value.trim(), password=document.getElementById('authPassword').value;
+ const displayName=document.getElementById('authDisplayName').value.trim(), status=document.getElementById('authStatus'), button=document.getElementById('authSubmit');
+ if(!email||!password){status.textContent='Enter your email and password.';return;}
+ if(password.length<6){status.textContent='Password must be at least 6 characters.';return;}
+ if(authMode==='signup'&&(displayName.length<2||displayName.length>20)){status.textContent='Player name must be 2-20 characters.';return;}
+ button.disabled=true;status.textContent='Connecting...';
+ try{
+  const result=authMode==='signup'
+   ? await authClient.auth.signUp({email:email,password:password,options:{data:{display_name:displayName}}})
+   : await authClient.auth.signInWithPassword({email:email,password:password});
+  if(result.error) throw result.error;
+  if(authMode==='signup'&&!result.data.session){status.textContent='Account created. Check your email to confirm, then log in.';return;}
+  if(result.data.user) applyAuthUser(result.data.user);
+ }catch(error){status.textContent=error.message||'Authentication failed.';}
+ finally{button.disabled=false;}
 }
-function saveNickname(){
-  const input=document.getElementById('nicknameInput');
-  const value=input ? input.value.trim() : '';
-  if(value.length<2||value.length>20){alert('Please enter a nickname between 2 and 20 characters.');if(input)input.focus();return;}
-  guestNickname=value;
-  try { localStorage.setItem('pss_nickname',value); } catch(e) { console.warn('Nickname could not be saved in this browser:',e); }
-  updateGuestLabel();
-  const modal=document.getElementById('nicknameModal');
-  if(modal) modal.style.display='none';
+function applyAuthUser(user){
+ currentAuthUser=user;guestNickname=(user.user_metadata&&user.user_metadata.display_name)||((user.email||'SURVIVOR').split('@')[0]);
+ updateGuestLabel();document.getElementById('authModal').style.display='none';
+ document.getElementById('accountButton').textContent='ACCOUNT';document.getElementById('signOutButton').style.display='inline-block';
 }
+async function signOutUser(){
+ const result=await authClient.auth.signOut({scope:'local'});
+ if(result.error){alert(result.error.message);return;}
+ currentAuthUser=null;guestNickname='Guest';updateGuestLabel();document.getElementById('accountButton').textContent='LOGIN / SIGN UP';document.getElementById('signOutButton').style.display='none';openAuth();
+}
+authClient.auth.getSession().then(({data,error})=>{if(error) console.warn('Session check failed:',error);if(data&&data.session) applyAuthUser(data.session.user);else openAuth();});
+authClient.auth.onAuthStateChange((_event,session)=>{if(session) applyAuthUser(session.user);else if(currentAuthUser){currentAuthUser=null;guestNickname='Guest';updateGuestLabel();openAuth();}});
 function openLeaderboard(){document.getElementById('leaderboardModal').style.display='flex';loadLeaderboard();}
 function closeLeaderboard(){document.getElementById('leaderboardModal').style.display='none';}
 async function loadLeaderboard(){
@@ -581,8 +603,6 @@ async function loadLeaderboard(){
 }
 async function submitRunScore(){if(submittedRun)return;submittedRun=true;try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({nickname:getNickname(),best_day:Math.max(1,day),score:Math.max(0,Math.floor(score)),kills:Math.max(0,kills)})});if(!r.ok)throw new Error('HTTP '+r.status);console.info('Leaderboard score submitted');}catch(e){console.warn('Leaderboard submission failed:',e);}}
 updateGuestLabel();
-// Ask for a guest nickname immediately on every browser that has not saved one.
-if(getNickname()==='Guest') openNickname();
 
 function rollRarity(dayLevel) {
 const bonus = Math.min(20, (dayLevel - 1) * 2.5);
