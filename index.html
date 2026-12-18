@@ -1607,33 +1607,34 @@ ceilGrad.addColorStop(0, '#111');
 ceilGrad.addColorStop(1, '#2a2a2a');
 ctx.fillStyle = ceilGrad;
 ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
-const floorGrad = ctx.createLinearGradient(0, SCREEN_H / 2, 0, SCREEN_H);
-floorGrad.addColorStop(0, '#34383a');
-floorGrad.addColorStop(0.45, '#292d30');
-floorGrad.addColorStop(1, '#1d2225');
-ctx.fillStyle = floorGrad;
-ctx.fillRect(0, SCREEN_H / 2, SCREEN_W, SCREEN_H / 2);
-// Perspective floor tiles, cracks and scattered debris: a grounded military-outpost look.
+// World-projected floor: texture coordinates are calculated from the player's
+// position and facing direction, so the ground scrolls and turns with movement.
+ctx.fillStyle='#252b2d';
+ctx.fillRect(0,SCREEN_H/2,SCREEN_W,SCREEN_H/2);
 ctx.save();
-ctx.strokeStyle = 'rgba(170, 180, 184, 0.13)';
-ctx.lineWidth = 2;
-for (let row = 0; row < 9; row++) {
-  const t = row / 9;
-  const y = SCREEN_H / 2 + 5 + t * t * (SCREEN_H / 2 - 5);
-  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SCREEN_W, y); ctx.stroke();
-}
-for (let col = -8; col <= 8; col++) {
-  ctx.beginPath();
-  ctx.moveTo(SCREEN_W / 2 + col * 7, SCREEN_H / 2 + 2);
-  ctx.lineTo(SCREEN_W / 2 + col * 72, SCREEN_H);
-  ctx.stroke();
-}
-ctx.fillStyle = 'rgba(18, 25, 20, 0.32)';
-for (let n = 0; n < 90; n++) {
-  const px = ((n * 137) % 797) + 1;
-  const py = SCREEN_H / 2 + 12 + ((n * 67) % 225);
-  const sz = 2 + (n % 3);
-  ctx.fillRect(px, py, sz, Math.max(2, sz - 1));
+const horizon=SCREEN_H/2;
+const focal=SCREEN_W/(2*Math.tan(currentFov/2));
+const tileSize=1;
+for(let sy=horizon+2;sy<SCREEN_H;sy+=3){
+  const rowDist=(0.82*focal)/(sy-horizon);
+  for(let sx=0;sx<SCREEN_W;sx+=4){
+    const cameraX=(2*(sx+2)/SCREEN_W)-1;
+    const rayAngle=player.angle+Math.atan(cameraX*Math.tan(currentFov/2));
+    const wx=player.x+Math.cos(rayAngle)*rowDist;
+    const wy=player.y+Math.sin(rayAngle)*rowDist;
+    const tx=Math.floor(wx/tileSize), ty=Math.floor(wy/tileSize);
+    const fx=wx-Math.floor(wx), fy=wy-Math.floor(wy);
+    const seam=(Math.min(fx,1-fx)<0.035||Math.min(fy,1-fy)<0.035);
+    const variation=((tx*17+ty*31)%7+7)%7;
+    const shade=Math.max(0.45,1-rowDist/22);
+    let base=seam?42:((variation===0)?54:(variation===1)?49:61);
+    // Scattered grit is anchored to world coordinates, not the screen.
+    const grit=((tx*73856093)^(ty*19349663))>>>0;
+    if((grit%23)===0 && fx>0.25&&fx<0.75&&fy>0.25&&fy<0.75) base+=13;
+    const v=Math.floor(base*shade);
+    ctx.fillStyle=seam?'rgba(12,17,18,0.8)':`rgb(${v},${Math.floor(v*1.06)},${Math.floor(v*1.1)})`;
+    ctx.fillRect(sx,sy,4,3);
+  }
 }
 ctx.restore();
 // Faint overhead haze and distant light pools.
