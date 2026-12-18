@@ -373,17 +373,27 @@ const mapRows = (() => {
   const width=52,height=36;
   const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>(x===0||y===0||x===width-1||y===height-1)?1:0));
   const shells=[
-    {x:10,y:4,w:10,h:10,doors:[[14,12],[10,8]]},
-    {x:28,y:4,w:14,h:10,doors:[[34,12],[40,8]]},
-    {x:6,y:20,w:12,h:12,doors:[[12,20],[16,26]]},
-    {x:28,y:20,w:16,h:12,doors:[[34,20],[28,26],[40,30]]}
+    {x:10,y:4,w:10,h:10,doors:[[14,13],[10,8]]},
+    {x:28,y:4,w:14,h:10,doors:[[34,13],[41,8]]},
+    {x:6,y:20,w:12,h:12,doors:[[12,20],[17,26]]},
+    {x:28,y:20,w:16,h:12,doors:[[34,20],[28,26],[40,31]]}
   ];
   const buildingTiles=Array.from({length:height},()=>Array(width).fill(false));
   for(const b of shells){
     for(let x=b.x;x<b.x+b.w;x++) for(let y=b.y;y<b.y+b.h;y++){
       if(x===b.x||x===b.x+b.w-1||y===b.y||y===b.y+b.h-1){grid[y][x]=1;buildingTiles[y][x]=true;}
     }
-    for(const [dx,dy] of b.doors){grid[dy][dx]=0;buildingTiles[dy][dx]=false;}
+    // Doorways are cut directly into the actual wall edge and widened to 3 tiles.
+    for(const [dx,dy] of b.doors){
+      const horizontalWall = (dy===b.y || dy===b.y+b.h-1);
+      for(let offset=-1;offset<=1;offset++){
+        const ox=dx+(horizontalWall?offset:0), oy=dy+(horizontalWall?0:offset);
+        if(ox>=b.x && ox<b.x+b.w && oy>=b.y && oy<b.y+b.h){
+          grid[oy][ox]=0;
+          buildingTiles[oy][ox]=false;
+        }
+      }
+    }
   }
   // Small freestanding street cover only; keep building interiors and doorways clear.
   [[23,8],[25,9],[24,18],[22,25],[25,28],[46,17],[47,19],[5,15],[18,17],[45,29]]
@@ -1527,68 +1537,70 @@ ctx.restore();
 }
 }
 function drawFirstPersonWeapon(gunX, gunY) {
- const def=getWeaponDef(player.curWeaponIdx), roll=player.weapons[player.curWeaponIdx].roll;
- const rarity=roll.rarity.rank>0?roll.rarity.color:(player.equipped.barrel?player.equipped.barrel.color:'#687780');
- const kind=def.id, kick=muzzleFlash>0?3:0;
- ctx.save();
- ctx.translate(Math.round(gunX),Math.round(gunY+kick));
- ctx.imageSmoothingEnabled=false;
- const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
- const poly=(points,color,edge='#080d12')=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();};
- // Forearm sits behind the weapon and follows one clean diagonal.
- poly([[52,92],[91,108],[119,177],[105,230],[42,230],[24,174]],'#26372f','#101a15');
- poly([[59,111],[87,123],[103,177],[91,202],[53,181],[40,145]],'#52634e','#17231b');
- // A single straight, centered weapon silhouette: barrel, receiver and magazine.
- if(kind==='pistol'){
-   poly([[13,18],[22,5],[63,5],[73,21],[65,63],[51,78],[19,69]],'#26343b');
-   rect(32,-45,20,54,'#111a20');rect(35,-43,13,50,'#87969d');rect(39,-51,6,8,'#b8c6ca');
-   rect(19,8,47,30,'#53636b');rect(23,12,39,6,'#aab7bc');
-   poly([[25,39],[57,39],[54,103],[46,113],[30,107]],'#202a30');
-   for(let y=53;y<99;y+=10)rect(33,y,15,3,'#59666d');
- }else{
-   // Straight barrel and continuous handguard.
-   rect(34,-128,18,94,'#101820');
-   rect(38,-124,10,87,'#8b9ba2');
-   rect(32,-134,22,8,'#17232a');rect(38,-139,10,5,'#a8b7bd');
-   rect(25,-42,36,10,'#101820');rect(28,-39,30,4,'#7d8d94');
-   rect(22,-32,42,77,'#293840');
-   rect(27,-28,32,65,'#53636b');
-   rect(29,-25,7,58,'#aab7bc');
-   rect(51,-24,7,55,'#202d34');
-   // Straight top rail and simple optic.
-   rect(25,-47,36,5,'#0b1319');rect(29,-46,28,2,rarity);
-   if(kind==='sniper'){
-     rect(29,-77,29,8,'#111a20');rect(33,-75,21,4,'#657780');
-     rect(36,-72,15,2,'#70c5d0');
-   }else if(kind==='minigun'){
-     // Compact parallel barrels remain perfectly vertical.
-     rect(17,-120,7,93,'#17232a');rect(65,-120,7,93,'#17232a');
-     rect(19,-116,3,84,'#829198');rect(67,-116,3,84,'#829198');
-     rect(16,-127,57,8,'#111a20');rect(20,-125,49,3,rarity);
-   }else{
-     // Clean handguard vents.
-     for(let y=-18;y<31;y+=10){rect(31,y,24,3,'#172229');rect(34,y+1,17,1,'#7d8d94');}
-   }
-   // Receiver, trigger guard and pistol grip.
-   rect(19,43,48,29,'#1c292f');rect(24,47,38,5,'#819198');
-   poly([[37,67],[57,67],[60,108],[52,119],[36,111]],'#202a30');
-   rect(41,76,13,4,'#68777e');rect(42,88,12,3,'#11191f');
-   // Straight, centered magazine with evenly spaced ribs.
-   poly([[26,70],[61,70],[59,165],[54,174],[31,174]],'#101820');
-   rect(31,74,25,94,'#303c43');rect(34,78,4,83,'#68777e');
-   for(let y=91;y<157;y+=16){rect(37,y,16,5,'#172229');rect(38,y+1,14,2,'#596970');}
-   rect(34,166,20,7,'#0b1217');
- }
- // Small, aligned rarity marker; no decorative shapes cross the silhouette.
- rect(25,kind==='pistol'?-7:-13,kind==='minigun'?48:36,4,'#0b1116');
- rect(28,kind==='pistol'?-6:-12,kind==='minigun'?42:30,2,rarity);
- if(muzzleFlash>0){
-   rect(36,-153,12,12,'#fff2a0');rect(27,-145,8,8,'#ffb52e');
-   rect(49,-146,8,8,'#ffcf48');rect(39,-165,6,12,'#fff5b0');
- }
- ctx.restore();
+  const def=getWeaponDef(player.curWeaponIdx), roll=player.weapons[player.curWeaponIdx].roll;
+  const rarity=roll.rarity.rank>0?roll.rarity.color:(player.equipped.barrel?player.equipped.barrel.color:'#687780');
+  const kind=def.id, kick=muzzleFlash>0?3:0;
+  ctx.save();
+  ctx.translate(Math.round(gunX),Math.round(gunY+kick));
+  ctx.imageSmoothingEnabled=false;
+  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
+  const poly=(p,c,edge='#080d12')=>{ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();};
+  const bevel=(p,front,side,top,dx=7,dy=-5)=>{
+    const shifted=p.map(([x,y])=>[x+dx,y+dy]);
+    poly([[...p[0]],...p.slice(1),...shifted.slice().reverse()],side);
+    poly(shifted,top);
+    poly(p,front);
+    poly([p[0],p[1],shifted[1],shifted[0]],top);
+    poly([p[1],p[2],shifted[2],shifted[1]],side);
+    poly([p[p.length-1],p[0],shifted[0],shifted[shifted.length-1]],'#111a20');
+  };
+  // Forearm and glove: layered planes give the first-person view a compact 2.5D depth.
+  bevel([[25,145],[58,111],[91,126],[119,181],[105,230],[42,230]],'#34483b','#18251f','#68795d',9,-6);
+  poly([[52,139],[75,123],[94,145],[105,184],[88,204],[51,181]],'#53664c','#26372d');
+  rect(62,151,29,8,'#78866a'); rect(69,163,24,5,'#26392e');
+  // Weapon silhouette is built from beveled polygonal parts, not flat rectangles.
+  if(kind==='pistol'){
+    bevel([[19,15],[29,2],[66,2],[78,17],[71,48],[27,48]],'#3d4b51','#18232a','#9baab0',6,-5);
+    bevel([[25,39],[65,39],[61,101],[50,114],[32,105]],'#29363d','#111a20','#68777e',6,-4);
+    bevel([[26,-39],[48,-42],[52,4],[31,7]],'#26343b','#0d151b','#aab7bc',4,-3);
+    rect(31,-35,8,35,'#d0dadd'); rect(34,12,28,5,'#aebbc0');
+    for(let y=54;y<96;y+=10){rect(34,y,19,3,'#68777e');rect(34,y+3,19,2,'#111a20');}
+  } else {
+    // Barrel, muzzle brake and raised top rail.
+    bevel([[35,-135],[49,-135],[51,-38],[34,-38]],'#53636b','#17232a','#c0cbd0',5,-4);
+    rect(38,-145,12,12,'#111a20');rect(40,-149,8,5,'#b8c5ca');
+    rect(29,-48,27,9,'#111a20');rect(33,-46,18,3,rarity);
+    // Main handguard with side bevel and inset cooling slots.
+    bevel([[23,-39],[62,-39],[65,35],[21,35]],'#46565e','#17232a','#9eabb0',7,-5);
+    rect(28,-29,5,53,'#b0bdc2');rect(56,-28,4,51,'#202d34');
+    for(let y=-22;y<27;y+=10){rect(35,y,16,3,'#172229');rect(36,y+1,13,1,'#aab7bc');}
+    // Receiver and raised optic.
+    bevel([[19,35],[66,35],[69,76],[17,76]],'#303f47','#101920','#87969d',7,-5);
+    rect(26,42,34,5,'#aebbc0');rect(30,51,25,3,'#17232a');
+    if(kind==='sniper'){
+      bevel([[30,-69],[57,-69],[59,-52],[28,-52]],'#1b272e','#0b1217','#82939b',4,-3);
+      rect(35,-65,17,4,'#71d6e3');
+    } else if(kind==='minigun') {
+      for(const x of [15,31,47,63]){
+        bevel([[x,-123],[x+7,-123],[x+8,-42],[x,-42]],'#35464e','#111a20','#a5b2b7',3,-2);
+      }
+      rect(13,-128,61,7,'#111a20');rect(19,-126,49,2,rarity);
+    }
+    // Angled pistol grip and curved magazine add visible depth.
+    bevel([[39,70],[59,70],[63,113],[51,126],[37,113]],'#26343b','#10181e','#77868c',6,-4);
+    bevel([[25,75],[58,75],[56,153],[48,164],[29,158]],'#27363d','#101820','#839198',7,-4);
+    for(let y=91;y<150;y+=13){rect(33,y,19,4,'#172229');rect(34,y+1,15,2,'#697980');}
+    rect(31,157,23,6,'#0b1217');
+  }
+  // Bright top edge and rarity stripe emphasize the weapon's depth and material.
+  rect(24,kind==='pistol'?-8:-15,kind==='minigun'?51:38,3,'#0b1116');
+  rect(28,kind==='pistol'?-7:-14,kind==='minigun'?43:30,2,rarity);
+  if(muzzleFlash>0){
+    poly([[37,-154],[43,-171],[49,-154],[61,-148],[49,-141],[42,-128],[36,-142],[24,-148]],'#ffb52e','#fff0a0');
+    rect(39,-160,7,17,'#fff5b0');
+  }
+  ctx.restore();
 }
-
 function render() {
 const ceilGrad = ctx.createLinearGradient(0, 0, 0, SCREEN_H / 2);
 ceilGrad.addColorStop(0, '#111');
