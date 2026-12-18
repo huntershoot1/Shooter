@@ -689,6 +689,7 @@ if (stats.maxMag > 0) parts.push('Mag Size +' + stats.maxMag);
 if (stats.maxHp > 0) parts.push('Max HP +' + stats.maxHp);
 if (stats.atk > 0) parts.push('Attack +' + stats.atk);
 if (stats.def > 0) parts.push('Defense +' + stats.def + '%');
+if (stats.movePct) parts.push('Movement ' + (stats.movePct>0?'+':'') + stats.movePct + '%');
 return parts.length > 0 ? parts.join(', ') : 'No Bonus Stats';
 }
 function generateWeaponRoll(wIdx, dayLevel, forceRarityRank, forceTier) {
@@ -764,6 +765,7 @@ let def = 0;
 let bonusMag = 0;
 let maxHp = 100;
 let fireRatePct = 0;
+let movePct = 0;
 const equippedList = [player.equipped.armor, player.equipped.barrel, player.equipped.sub];
 for (const eq of equippedList) {
 if (!eq) continue;
@@ -772,6 +774,7 @@ def += eq.stats.def;
 bonusMag += eq.stats.maxMag;
 maxHp += eq.stats.maxHp;
 fireRatePct += eq.stats.fireRatePct;
+movePct += eq.stats.movePct || 0;
 }
 const curW = player.weapons[player.curWeaponIdx];
 if (curW && curW.roll) {
@@ -789,7 +792,7 @@ const aimDmg = Math.round(baseAtk * wDef.aimDmgMult);
 const magScale = wDef.id === 'minigun' ? 2 : 1;
 const maxMag = wDef.baseMag + bonusMag * magScale;
 const effectiveFireRate = Math.max(2, Math.round(wDef.fireRate / (1 + fireRatePct / 100)));
-return { baseAtk, normalDmg, aimDmg, maxMag, bonusMag, defensePct: def, maxHp, fireRatePct, effectiveFireRate };
+return { baseAtk, normalDmg, aimDmg, maxMag, bonusMag, defensePct: def, maxHp, fireRatePct, movePct:Math.max(-35,Math.min(20,movePct)), effectiveFireRate };
 }
 function getWeaponMaxMag(wIdx) {
 let bonusMag = 0;
@@ -1274,7 +1277,7 @@ let moveX = 0;
 let moveY = 0;
 const moveMult = (player.isAiming ? 0.4 : 1.0) * wDef.moveMult;
 const rotMult = player.isAiming ? (wDef.id === 'sniper' ? 0.14 : 0.22) : 1.0;
-const curSpeed = player.speed * moveMult;
+const curSpeed = player.speed * moveMult * (1 + stats.movePct / 100);
 const curRotSpeed = player.rotSpeed * rotMult;
 if (keys['KeyW'] || keys['ArrowUp']) {
 moveX += Math.cos(player.angle) * curSpeed;
