@@ -598,7 +598,7 @@ function openLeaderboard(){document.getElementById('leaderboardModal').style.dis
 function closeLeaderboard(){document.getElementById('leaderboardModal').style.display='none';}
 async function loadLeaderboard(){
  const box=document.getElementById('rankRows'), status=document.getElementById('rankStatus'); box.textContent='Loading leaderboard...'; status.textContent='';
- try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard?select=nickname,best_day,score,kills&order=best_day.desc,score.desc,kills.desc,created_at.asc&limit=50`,{headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`}}); if(!r.ok) throw new Error('HTTP '+r.status); const rows=await r.json(); box.innerHTML=''; if(!rows.length){box.textContent='No scores have been submitted yet. Be the first survivor!';return;} rows.forEach((x,i)=>{const row=document.createElement('div');row.className='rankRow';[String(i+1),x.nickname,`DAY ${x.best_day}`,Number(x.score).toLocaleString()].forEach((v,j)=>{const el=document.createElement('span');el.textContent=v;if(j===0)el.className='rankNum';row.appendChild(el);});box.appendChild(row);});
+ try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard?select=nickname,best_day,score,kills&order=best_day.desc,score.desc,kills.desc,created_at.asc&limit=10`,{headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`}}); if(!r.ok) throw new Error('HTTP '+r.status); const rows=await r.json(); box.innerHTML=''; if(!rows.length){box.textContent='No scores have been submitted yet. Be the first survivor!';return;} rows.forEach((x,i)=>{const row=document.createElement('div');row.className='rankRow';[String(i+1),x.nickname,`DAY ${x.best_day}`,Number(x.score).toLocaleString()].forEach((v,j)=>{const el=document.createElement('span');el.textContent=v;if(j===0)el.className='rankNum';row.appendChild(el);});box.appendChild(row);});
  }catch(e){box.textContent='Failed to load the leaderboard.';status.textContent='Connection error: '+e.message;}
 }
 async function submitRunScore(){if(submittedRun)return;submittedRun=true;try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({nickname:getNickname(),best_day:Math.max(1,day),score:Math.max(0,Math.floor(score)),kills:Math.max(0,kills)})});if(!r.ok)throw new Error('HTTP '+r.status);console.info('Leaderboard score submitted');}catch(e){console.warn('Leaderboard submission failed:',e);}}
@@ -1387,8 +1387,8 @@ ctx.fillRect(boxX + size * 0.64, boxY + size * 0.22, size * 0.14, size * 0.42);
 const rRank = item.weaponRoll.rarity.rank;
 const rColors = [
   [189, 195, 199],
-  [93, 173, 226],
   [46, 204, 113],
+  [52, 152, 219],
   [187, 143, 206],
   [245, 170, 50]
 ];
@@ -1408,8 +1408,8 @@ ctx.fillText('GUN', screenX + size * 0.07, boxY + size * 0.5);
 const rRank = item.gearData.rarity.rank;
 const rColors = [
   [189, 195, 199],
-  [93, 173, 226],
   [46, 204, 113],
+  [52, 152, 219],
   [187, 143, 206],
   [245, 170, 50]
 ];
