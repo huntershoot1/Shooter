@@ -647,6 +647,7 @@ function tryPairPvp(){
  const opponent=unique.find((x,i)=>i!==mine);
  if(!opponent){setPvpStatus('WAITING FOR RIVAL...');return;}
  const ids=[pvpId,opponent.id].sort();pvpRoom='duel-'+ids.join('-');
+ queueChannel.untrack();
  document.getElementById('rivalName').textContent=opponent.nickname||'RIVAL';
  setPvpStatus('CONNECTING DUEL...');
  pvpChannel=authClient.channel('pixel-strike-'+pvpRoom);
@@ -1102,7 +1103,7 @@ if (num >= 1 && num <= 9) equipFromBag(num - 1);
 return;
 }
 if (campMode && !gameOver) {
-if (e.code === 'KeyN') startNextDay();
+if (e.code === 'KeyN') {}
 return;
 }
 if (e.code === 'KeyE' && !gameOver && player.reloadTimer === 0) {
