@@ -1671,7 +1671,7 @@ ctx.beginPath();
 ctx.rect(miniOffsetX, miniOffsetY, miniW, miniH);
 ctx.clip();
 ctx.translate(miniOffsetX + miniW/2, miniOffsetY + miniH/2);
-ctx.rotate(-player.angle);
+ctx.rotate(-player.angle - Math.PI / 2);
 ctx.translate(-player.x * miniScale, -player.y * miniScale);
 for (let y = 0; y < map.length; y++) {
   for (let x = 0; x < map[y].length; x++) {
@@ -1708,7 +1708,7 @@ ctx.fill();
 ctx.font = 'bold 9px monospace';
 ctx.textAlign = 'center';
 ctx.fillStyle = '#35e8ff';
-ctx.fillText('N', miniOffsetX + miniW/2, miniOffsetY - 7);
+ctx.fillText('FRONT', miniOffsetX + miniW/2, miniOffsetY - 7);
 const reloadOffset = player.reloadTimer > 0 ? Math.sin((player.reloadTimer / player.reloadMax) * Math.PI) * 75 : 0;
 const gunX = (SCREEN_W / 2 + 60) * (1 - aimProgress) + (SCREEN_W / 2 - 22) * aimProgress;
 const gunY = (SCREEN_H - 120) * (1 - aimProgress) + (SCREEN_H - 95) * aimProgress + gunRecoil + reloadOffset;
