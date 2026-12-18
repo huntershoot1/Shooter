@@ -296,7 +296,16 @@
 
 <script>
 const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+const displayCtx = canvas.getContext('2d');
+canvas.style.imageRendering = 'pixelated';
+displayCtx.imageSmoothingEnabled = false;
+// Render at half resolution and upscale with nearest-neighbour filtering for crisp HD pixel art.
+const pixelCanvas = document.createElement('canvas');
+pixelCanvas.width = 400;
+pixelCanvas.height = 250;
+const ctx = pixelCanvas.getContext('2d');
+ctx.scale(0.5, 0.5);
+ctx.imageSmoothingEnabled = false;
 const enemyCountEl = document.getElementById('enemyCount');
 const scoreEl = document.getElementById('score');
 const hpTextEl = document.getElementById('hpText');
@@ -1506,6 +1515,35 @@ floorGrad.addColorStop(0, '#252525');
 floorGrad.addColorStop(1, '#4a4a4a');
 ctx.fillStyle = floorGrad;
 ctx.fillRect(0, SCREEN_H / 2, SCREEN_W, SCREEN_H / 2);
+// Perspective floor tiles, cracks and scattered debris: a grounded military-outpost look.
+ctx.save();
+ctx.strokeStyle = 'rgba(125, 139, 126, 0.16)';
+ctx.lineWidth = 2;
+for (let row = 0; row < 9; row++) {
+  const t = row / 9;
+  const y = SCREEN_H / 2 + 5 + t * t * (SCREEN_H / 2 - 5);
+  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SCREEN_W, y); ctx.stroke();
+}
+for (let col = -8; col <= 8; col++) {
+  ctx.beginPath();
+  ctx.moveTo(SCREEN_W / 2 + col * 7, SCREEN_H / 2 + 2);
+  ctx.lineTo(SCREEN_W / 2 + col * 72, SCREEN_H);
+  ctx.stroke();
+}
+ctx.fillStyle = 'rgba(18, 25, 20, 0.32)';
+for (let n = 0; n < 90; n++) {
+  const px = ((n * 137) % 797) + 1;
+  const py = SCREEN_H / 2 + 12 + ((n * 67) % 225);
+  const sz = 2 + (n % 3);
+  ctx.fillRect(px, py, sz, Math.max(2, sz - 1));
+}
+ctx.restore();
+// Faint overhead haze and distant light pools.
+const haze = ctx.createLinearGradient(0, 0, 0, SCREEN_H / 2);
+haze.addColorStop(0, 'rgba(65, 91, 79, 0.08)');
+haze.addColorStop(1, 'rgba(174, 158, 111, 0.06)');
+ctx.fillStyle = haze;
+ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
 const zBuffer = new Array(NUM_RAYS);
 const zoomScale = Math.tan(BASE_FOV / 2) / Math.tan(currentFov / 2);
 for (let i = 0; i < NUM_RAYS; i++) {
@@ -1529,8 +1567,23 @@ const correctedDist = distToWall * Math.cos(rayAngle - player.angle);
 zBuffer[i] = correctedDist;
 const wallHeight = (SCREEN_H / correctedDist) * zoomScale;
 const shade = Math.max(30, 220 - correctedDist * 13);
-ctx.fillStyle = 'rgb(' + Math.floor(shade * 0.4) + ',' + Math.floor(shade * 0.6) + ',' + Math.floor(shade) + ')';
-ctx.fillRect(i * 2, (SCREEN_H - wallHeight) / 2, 2.5, wallHeight);
+ctx.fillStyle = 'rgb(' + Math.floor(shade * 0.34) + ',' + Math.floor(shade * 0.43) + ',' + Math.floor(shade * 0.32) + ')';
+const wallTop = (SCREEN_H - wallHeight) / 2;
+ctx.fillRect(i * 2, wallTop, 2.5, wallHeight);
+// Pixel-sized concrete panel seams, chipped edges and moss stains.
+const seam = (i * 17 + Math.floor(distToWall * 31)) % 37;
+if (seam < 3) {
+  ctx.fillStyle = 'rgba(8, 13, 10, 0.42)';
+  ctx.fillRect(i * 2, wallTop + wallHeight * 0.18, 2.5, wallHeight * 0.64);
+}
+if ((i * 13) % 29 < 5) {
+  ctx.fillStyle = 'rgba(177, 166, 120, 0.16)';
+  ctx.fillRect(i * 2, wallTop + wallHeight * (((i * 7) % 55) / 100), 2.5, Math.max(3, wallHeight * 0.035));
+}
+if ((i * 5) % 41 < 4) {
+  ctx.fillStyle = 'rgba(24, 52, 37, 0.38)';
+  ctx.fillRect(i * 2, wallTop + wallHeight * 0.72, 2.5, wallHeight * 0.22);
+}
 }
 const renderList = [];
 for (const e of enemies) {
@@ -1677,6 +1730,10 @@ ctx.font = '16px sans-serif';
 ctx.fillStyle = '#ccc';
 ctx.fillText('Press [Enter] to Restart', SCREEN_W / 2, SCREEN_H / 2 + 48);
 }
+  // Present the low-resolution scene as crisp nearest-neighbour pixel art.
+  displayCtx.clearRect(0, 0, canvas.width, canvas.height);
+  displayCtx.imageSmoothingEnabled = false;
+  displayCtx.drawImage(pixelCanvas, 0, 0, canvas.width, canvas.height);
 }
 function updateUI() {
 const stats = getPlayerStats();
