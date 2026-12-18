@@ -1897,8 +1897,26 @@ function gameLoop() {
     }
   }
 }
-initGame();
-gameLoop();
+function showStartupError(error) {
+  console.error('PIXEL STRIKE SURVIVAL startup failed:', error);
+  const message = String(error && error.message ? error.message : error);
+  displayCtx.fillStyle = '#080b0d';
+  displayCtx.fillRect(0,0,canvas.width,canvas.height);
+  displayCtx.fillStyle = '#ff6262';
+  displayCtx.font = 'bold 22px Arial';
+  displayCtx.textAlign = 'center';
+  displayCtx.fillText('GAME STARTUP FAILED',canvas.width/2,canvas.height/2-30);
+  displayCtx.fillStyle = '#ffffff';
+  displayCtx.font = '13px monospace';
+  displayCtx.fillText(message.slice(0,100),canvas.width/2,canvas.height/2+5);
+  displayCtx.fillText('Send this error message to the developer.',canvas.width/2,canvas.height/2+32);
+}
+try {
+  initGame();
+  gameLoop();
+} catch(error) {
+  showStartupError(error);
+}
 
 </script>
 </body>
