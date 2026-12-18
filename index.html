@@ -368,13 +368,14 @@ const MAX_DEPTH = 28;
 
 // Urban combat district: building shells have doors and walkable interiors.
 const mapRows = (() => {
-  const width=26,height=18;
+  // Expanded 52x36 urban combat zone: buildings are enlarged, with wide streets and open combat lanes.
+  const width=52,height=36;
   const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>(x===0||y===0||x===width-1||y===height-1)?1:0));
   const shells=[
-    {x:5,y:2,w:5,h:5,doors:[[7,6],[5,4]]},
-    {x:14,y:2,w:7,h:5,doors:[[17,6],[20,4]]},
-    {x:3,y:10,w:6,h:6,doors:[[6,10],[8,13]]},
-    {x:14,y:10,w:8,h:6,doors:[[17,10],[14,13],[20,15]]}
+    {x:10,y:4,w:10,h:10,doors:[[14,12],[10,8]]},
+    {x:28,y:4,w:14,h:10,doors:[[34,12],[40,8]]},
+    {x:6,y:20,w:12,h:12,doors:[[12,20],[16,26]]},
+    {x:28,y:20,w:16,h:12,doors:[[34,20],[28,26],[40,30]]}
   ];
   const buildingTiles=Array.from({length:height},()=>Array(width).fill(false));
   for(const b of shells){
@@ -383,8 +384,8 @@ const mapRows = (() => {
     }
     for(const [dx,dy] of b.doors){grid[dy][dx]=0;buildingTiles[dy][dx]=false;}
   }
-  [[7,3],[7,4],[16,3],[18,3],[6,12],[7,14],[17,12],[19,13],[20,13],
-   [11,8],[12,8],[13,8],[10,12],[11,12],[12,12],[23,8],[23,9],[2,7],[2,8]]
+  // Small freestanding street cover only; keep building interiors and doorways clear.
+  [[23,8],[25,9],[24,18],[22,25],[25,28],[46,17],[47,19],[5,15],[18,17],[45,29]]
     .forEach(([x,y])=>{grid[y][x]=1;});
   return {rows:grid.map(row=>row.join('')),buildingTiles};
 })();
@@ -394,10 +395,10 @@ const buildingTiles = mapRows.buildingTiles;
 // Each entry is a solid tile, so movement, enemy pathing and line-of-sight all respect it.
 const coverTiles = Array.from({length:map.length},()=>Array(map[0].length).fill(false));
 const interiorCover = [
-  [6,3,'desk'],[8,5,'cabinet'],[6,5,'crate'],
-  [15,3,'cabinet'],[19,3,'desk'],[19,5,'crate'],
-  [4,11,'desk'],[7,15,'cabinet'],[4,14,'crate'],
-  [15,11,'crate'],[19,11,'desk'],[20,14,'cabinet']
+  // Street-side barriers and compact debris; no extra solid furniture inside buildings.
+  [23,8,'crate'],[25,9,'crate'],[24,18,'crate'],[22,25,'crate'],
+  [25,28,'crate'],[46,17,'crate'],[47,19,'crate'],[5,15,'crate'],
+  [18,17,'crate'],[45,29,'crate']
 ];
 for(const [x,y] of interiorCover){
   if(map[y] && map[y][x]===0){
@@ -1518,6 +1519,24 @@ ctx.fillRect(gunX - 10, gunY - 12, 64, 8);
 ctx.fillRect(gunX - 10, gunY + 12, 64, 8);
 }
 }
+// Add crisp pixel-art receiver details, rails, sights and grip texture to every held weapon.
+ctx.save();
+ctx.lineWidth = 2;
+ctx.strokeStyle = 'rgba(5,10,14,.95)';
+ctx.strokeRect(gunX + 2, gunY + 8, wDef.id === 'minigun' ? 48 : 40, 112);
+ctx.fillStyle = '#111820';
+ctx.fillRect(gunX + 5, gunY + 30, wDef.id === 'minigun' ? 38 : 32, 8);
+ctx.fillStyle = '#60717a';
+ctx.fillRect(gunX + 7, gunY + 12, wDef.id === 'minigun' ? 36 : 28, 3);
+ctx.fillStyle = barrelColor;
+ctx.fillRect(gunX + 17, gunY - 2, 8, 4);
+ctx.fillStyle = '#aebbc0';
+ctx.fillRect(gunX + 10, gunY + 48, 3, 3);
+ctx.fillRect(gunX + 29, gunY + 48, 3, 3);
+ctx.fillStyle = '#0b1117';
+for(let gripLine=0;gripLine<5;gripLine++) ctx.fillRect(gunX + 10, gunY + 91 + gripLine*5, 22, 2);
+ctx.restore();
+}
 function render() {
 const ceilGrad = ctx.createLinearGradient(0, 0, 0, SCREEN_H / 2);
 ceilGrad.addColorStop(0, '#111');
@@ -1585,7 +1604,8 @@ const wallHeight = (SCREEN_H / correctedDist) * zoomScale;
 const shade = Math.max(30, 220 - correctedDist * 11);
 const isBuilding = buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX];
 const isCover = coverTiles[hitCellY] && coverTiles[hitCellY][hitCellX];
-const wallTop = (SCREEN_H - wallHeight) / 2;
+const renderedWallHeight = isCover ? wallHeight * 0.48 : wallHeight;
+const wallTop = (SCREEN_H - renderedWallHeight) / 2 + (wallHeight - renderedWallHeight) / 2;
 ctx.fillStyle = isCover ? 'rgb(' + Math.floor(shade*.48) + ',' + Math.floor(shade*.31) + ',' + Math.floor(shade*.18) + ')' : isBuilding
   ? 'rgb(' + Math.floor(shade*.43) + ',' + Math.floor(shade*.39) + ',' + Math.floor(shade*.32) + ')'
   : 'rgb(' + Math.floor(shade*.31) + ',' + Math.floor(shade*.35) + ',' + Math.floor(shade*.37) + ')';
@@ -1656,7 +1676,7 @@ ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 }
 // Player-centred rotating minimap: the player stays fixed and the world rotates opposite
 // to the facing angle, so UP on the map always means "straight ahead".
-const miniScale = 6;
+const miniScale = 4;
 const miniW = map[0].length * miniScale;
 const miniH = map.length * miniScale;
 const miniOffsetX = SCREEN_W - miniW - 10;
