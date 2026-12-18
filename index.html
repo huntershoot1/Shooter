@@ -334,17 +334,30 @@ const BASE_FOV = Math.PI / 3;
 const NUM_RAYS = SCREEN_W / 2;
 const MAX_DEPTH = 28;
 
-// 26x18 Large 3D Map
-// Open combat arena: perimeter structures, broken firing lanes and scattered hard cover.
+// Urban combat district: building shells have doors and walkable interiors.
 const mapRows = (() => {
-const width=26,height=18;
-const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>(x===0||y===0||x===width-1||y===height-1)?1:0));
-const blocks=[[3,3,5,1],[3,4,1,2],[8,3,3,1],[17,3,4,1],[22,4,1,2],[6,7,4,1],[16,7,4,1],[11,5,1,2],[14,10,1,2],[3,12,4,1],[19,12,4,1],[8,14,3,1],[16,14,3,1]];
-for(const [x,y,w,h] of blocks) for(let yy=y;yy<y+h;yy++) for(let xx=x;xx<x+w;xx++) if(grid[yy]&&grid[yy][xx]!==undefined) grid[yy][xx]=1;
-for(let x=10;x<=15;x++){grid[8][x]=0;grid[9][x]=0;}
-return grid.map(row=>row.join(''));
+  const width=26,height=18;
+  const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>(x===0||y===0||x===width-1||y===height-1)?1:0));
+  const shells=[
+    {x:5,y:2,w:5,h:5,doors:[[7,6],[5,4]]},
+    {x:14,y:2,w:7,h:5,doors:[[17,6],[20,4]]},
+    {x:3,y:10,w:6,h:6,doors:[[6,10],[8,13]]},
+    {x:14,y:10,w:8,h:6,doors:[[17,10],[14,13],[20,15]]}
+  ];
+  const buildingTiles=Array.from({length:height},()=>Array(width).fill(false));
+  for(const b of shells){
+    for(let x=b.x;x<b.x+b.w;x++) for(let y=b.y;y<b.y+b.h;y++){
+      if(x===b.x||x===b.x+b.w-1||y===b.y||y===b.y+b.h-1){grid[y][x]=1;buildingTiles[y][x]=true;}
+    }
+    for(const [dx,dy] of b.doors){grid[dy][dx]=0;buildingTiles[dy][dx]=false;}
+  }
+  [[7,3],[7,4],[16,3],[18,3],[6,12],[7,14],[17,12],[19,13],[20,13],
+   [11,8],[12,8],[13,8],[10,12],[11,12],[12,12],[23,8],[23,9],[2,7],[2,8]]
+    .forEach(([x,y])=>{grid[y][x]=1;});
+  return {rows:grid.map(row=>row.join('')),buildingTiles};
 })();
-const map = mapRows.map(row => row.split('').map(Number));
+const map = mapRows.rows.map(row => row.split('').map(Number));
+const buildingTiles = mapRows.buildingTiles;
 // 5 Tiers: Normal (0 stats), Uncommon (1 stat), Rare (2 stats), Epic (3 stats), Legendary (4 stats)
 const RARITIES = [
 { rank: 0, name: 'Normal', color: '#bdc3c7', statCount: 0, mult: 1.0 },
@@ -1437,13 +1450,14 @@ ceilGrad.addColorStop(1, '#2a2a2a');
 ctx.fillStyle = ceilGrad;
 ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
 const floorGrad = ctx.createLinearGradient(0, SCREEN_H / 2, 0, SCREEN_H);
-floorGrad.addColorStop(0, '#252525');
-floorGrad.addColorStop(1, '#4a4a4a');
+floorGrad.addColorStop(0, '#34383a');
+floorGrad.addColorStop(0.45, '#292d30');
+floorGrad.addColorStop(1, '#1d2225');
 ctx.fillStyle = floorGrad;
 ctx.fillRect(0, SCREEN_H / 2, SCREEN_W, SCREEN_H / 2);
 // Perspective floor tiles, cracks and scattered debris: a grounded military-outpost look.
 ctx.save();
-ctx.strokeStyle = 'rgba(125, 139, 126, 0.16)';
+ctx.strokeStyle = 'rgba(170, 180, 184, 0.13)';
 ctx.lineWidth = 2;
 for (let row = 0; row < 9; row++) {
   const t = row / 9;
@@ -1487,28 +1501,37 @@ hitWall = true;
 distToWall = MAX_DEPTH;
 } else if (map[testY][testX] === 1) {
 hitWall = true;
+var hitCellX = testX, hitCellY = testY;
 }
 }
 const correctedDist = distToWall * Math.cos(rayAngle - player.angle);
 zBuffer[i] = correctedDist;
 const wallHeight = (SCREEN_H / correctedDist) * zoomScale;
-const shade = Math.max(30, 220 - correctedDist * 13);
-ctx.fillStyle = 'rgb(' + Math.floor(shade * 0.34) + ',' + Math.floor(shade * 0.43) + ',' + Math.floor(shade * 0.32) + ')';
+const shade = Math.max(30, 220 - correctedDist * 11);
+const isBuilding = buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX];
 const wallTop = (SCREEN_H - wallHeight) / 2;
+ctx.fillStyle = isBuilding
+  ? 'rgb(' + Math.floor(shade*.43) + ',' + Math.floor(shade*.39) + ',' + Math.floor(shade*.32) + ')'
+  : 'rgb(' + Math.floor(shade*.31) + ',' + Math.floor(shade*.35) + ',' + Math.floor(shade*.37) + ')';
 ctx.fillRect(i * 2, wallTop, 2.5, wallHeight);
-// Pixel-sized concrete panel seams, chipped edges and moss stains.
-const seam = (i * 17 + Math.floor(distToWall * 31)) % 37;
-if (seam < 3) {
-  ctx.fillStyle = 'rgba(8, 13, 10, 0.42)';
-  ctx.fillRect(i * 2, wallTop + wallHeight * 0.18, 2.5, wallHeight * 0.64);
-}
-if ((i * 13) % 29 < 5) {
-  ctx.fillStyle = 'rgba(177, 166, 120, 0.16)';
-  ctx.fillRect(i * 2, wallTop + wallHeight * (((i * 7) % 55) / 100), 2.5, Math.max(3, wallHeight * 0.035));
-}
-if ((i * 5) % 41 < 4) {
-  ctx.fillStyle = 'rgba(24, 52, 37, 0.38)';
-  ctx.fillRect(i * 2, wallTop + wallHeight * 0.72, 2.5, wallHeight * 0.22);
+if(isBuilding){
+  ctx.fillStyle='rgba(18,22,24,.88)';
+  ctx.fillRect(i*2,wallTop+wallHeight*.22,2.5,Math.max(2,wallHeight*.13));
+  ctx.fillRect(i*2,wallTop+wallHeight*.55,2.5,Math.max(2,wallHeight*.13));
+  ctx.fillStyle='rgba(126,163,169,.42)';
+  if((hitCellX+hitCellY)%3!==0){
+    ctx.fillRect(i*2,wallTop+wallHeight*.245,2.5,Math.max(2,wallHeight*.075));
+    ctx.fillRect(i*2,wallTop+wallHeight*.575,2.5,Math.max(2,wallHeight*.075));
+  }
+  ctx.fillStyle='rgba(12,16,18,.7)';
+  ctx.fillRect(i*2,wallTop+wallHeight*.88,2.5,Math.max(5,wallHeight*.075));
+  if((hitCellX*3+hitCellY*5)%7===0){ctx.fillStyle='rgba(190,160,105,.28)';ctx.fillRect(i*2,wallTop+wallHeight*.79,2.5,Math.max(2,wallHeight*.035));}
+}else{
+  ctx.fillStyle='rgba(10,14,17,.38)';
+  const seam=(i*17+Math.floor(distToWall*31))%37;
+  if(seam<4)ctx.fillRect(i*2,wallTop+wallHeight*.15,2.5,wallHeight*.7);
+  ctx.fillStyle='rgba(120,132,138,.18)';
+  if((i*13)%29<5)ctx.fillRect(i*2,wallTop+wallHeight*.48,2.5,Math.max(2,wallHeight*.04));
 }
 }
 const renderList = [];
@@ -1555,7 +1578,7 @@ const miniOffsetX = SCREEN_W - map[0].length * miniScale - 10;
 const miniOffsetY = 10;
 for (let y = 0; y < map.length; y++) {
 for (let x = 0; x < map[y].length; x++) {
-ctx.fillStyle = map[y][x] === 1 ? '#888' : 'rgba(0,0,0,0.55)';
+ctx.fillStyle = map[y][x] === 1 ? (buildingTiles[y][x] ? '#b18c68' : '#69777e') : 'rgba(0,0,0,0.55)';
 ctx.fillRect(miniOffsetX + x * miniScale, miniOffsetY + y * miniScale, miniScale, miniScale);
 }
 }
