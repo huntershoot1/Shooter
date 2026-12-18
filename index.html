@@ -211,6 +211,33 @@
     .dropAction { background:#48252b; color:#ffb6bd; border:1px solid #9b4652; border-radius:5px; padding:6px 9px; font-size:10px; cursor:pointer; }
     .dropAction:hover { background:#6b3039; }
     .emptyBag { color:#718697; text-align:center; padding:30px 8px; border:1px dashed #34495b; border-radius:7px; font-size:12px; }
+    /* Crisp pixel-art treatment for inventory and day-clear screens. */
+    #invModal .panel, #campModal .panel {
+      border:4px solid #8ca6b8; border-radius:0; image-rendering:pixelated;
+      background-color:#111c2a;
+      background-image:linear-gradient(45deg,rgba(65,91,111,.12) 25%,transparent 25%,transparent 75%,rgba(65,91,111,.12) 75%),linear-gradient(45deg,rgba(65,91,111,.12) 25%,transparent 25%,transparent 75%,rgba(65,91,111,.12) 75%);
+      background-position:0 0,6px 6px; background-size:12px 12px;
+      box-shadow:0 0 0 4px #0a1018,8px 8px 0 rgba(0,0,0,.65);
+    }
+    #invModal .invHeader h2, #campModal .panel h2 {
+      color:#7df5ff; font-family:monospace; letter-spacing:2px;
+      text-shadow:3px 3px #16465a; text-transform:uppercase;
+    }
+    #invModal .statTile, #invModal .invSection, #invModal .slotCard,
+    #invModal .bagItem, #campModal .campBtn {
+      border-radius:0; border:2px solid #58758b;
+      box-shadow:3px 3px 0 #080d13; background:#1b2b3b;
+    }
+    #invModal .bagItem { border-left:5px solid var(--rarity,#718096); }
+    #invModal button, #campModal .campBtn {
+      border-radius:0; font-family:monospace; font-weight:900;
+      text-transform:uppercase; letter-spacing:1px;
+    }
+    #campModal .panel { width:min(560px,calc(100vw - 30px)); padding:24px; }
+    #campModal .campBtn { padding:14px; color:#dffaff; }
+    #campModal .campBtn:last-of-type { border-color:#49df91 !important; background:#173b32 !important; }
+    #campModal .campBtn:hover { transform:translate(-2px,-2px); box-shadow:5px 5px 0 #080d13; }
+    #campModal #campStatus { padding:9px; border:2px solid #397d63; background:#10271f; font-family:monospace; }
     @media(max-width:680px) { .invColumns { grid-template-columns:1fr; } .invStatsBar { grid-template-columns:repeat(3,minmax(0,1fr)); } .bagList { max-height:220px; } .panel { padding:13px; } }
     @media (max-width: 840px) {
       body { justify-content: flex-start; padding-top: 8px; }
@@ -1594,31 +1621,61 @@ vig.addColorStop(1, 'rgba(0, 0, 0, ' + ((isSniper ? 0.88 : 0.65) * aimProgress) 
 ctx.fillStyle = vig;
 ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
 }
-// Minimap
+// Player-centred rotating minimap: the player stays fixed and the world rotates opposite
+// to the facing angle, so UP on the map always means "straight ahead".
 const miniScale = 6;
-const miniOffsetX = SCREEN_W - map[0].length * miniScale - 10;
+const miniW = map[0].length * miniScale;
+const miniH = map.length * miniScale;
+const miniOffsetX = SCREEN_W - miniW - 10;
 const miniOffsetY = 10;
+ctx.save();
+ctx.fillStyle = 'rgba(5,10,15,.88)';
+ctx.fillRect(miniOffsetX - 5, miniOffsetY - 5, miniW + 10, miniH + 10);
+ctx.strokeStyle = '#91a7b5';
+ctx.lineWidth = 2;
+ctx.strokeRect(miniOffsetX - 5, miniOffsetY - 5, miniW + 10, miniH + 10);
+ctx.beginPath();
+ctx.rect(miniOffsetX, miniOffsetY, miniW, miniH);
+ctx.clip();
+ctx.translate(miniOffsetX + miniW/2, miniOffsetY + miniH/2);
+ctx.rotate(-player.angle);
+ctx.translate(-player.x * miniScale, -player.y * miniScale);
 for (let y = 0; y < map.length; y++) {
-for (let x = 0; x < map[y].length; x++) {
-ctx.fillStyle = map[y][x] === 1 ? (coverTiles[y][x] ? '#a87945' : (buildingTiles[y][x] ? '#b18c68' : '#69777e')) : 'rgba(0,0,0,0.55)';
-ctx.fillRect(miniOffsetX + x * miniScale, miniOffsetY + y * miniScale, miniScale, miniScale);
-}
+  for (let x = 0; x < map[y].length; x++) {
+    ctx.fillStyle = map[y][x] === 1 ? (coverTiles[y][x] ? '#a87945' : (buildingTiles[y][x] ? '#b18c68' : '#69777e')) : 'rgba(0,0,0,0.55)';
+    ctx.fillRect(x * miniScale, y * miniScale, miniScale, miniScale);
+  }
 }
 for (const it of items) {
-if (!it.active) continue;
-if (it.type === 'health') ctx.fillStyle = '#2ecc71';
-else if (it.type === 'ammo') ctx.fillStyle = '#f1c40f';
-else if (it.type === 'weapon') ctx.fillStyle = it.weaponRoll.rarity.color;
-else ctx.fillStyle = it.gearData.color;
-ctx.fillRect(miniOffsetX + it.x * miniScale - 1.5, miniOffsetY + it.y * miniScale - 1.5, 3, 3);
+  if (!it.active) continue;
+  if (it.type === 'health') ctx.fillStyle = '#2ecc71';
+  else if (it.type === 'ammo') ctx.fillStyle = '#f1c40f';
+  else if (it.type === 'weapon') ctx.fillStyle = it.weaponRoll.rarity.color;
+  else ctx.fillStyle = it.gearData.color;
+  ctx.fillRect(it.x * miniScale - 1.5, it.y * miniScale - 1.5, 3, 3);
 }
 ctx.fillStyle = '#ff4444';
 for (const e of enemies) {
-if (!e.alive) continue;
-ctx.fillRect(miniOffsetX + e.x * miniScale - 1.5, miniOffsetY + e.y * miniScale - 1.5, 3, 3);
+  if (!e.alive) continue;
+  ctx.fillRect(e.x * miniScale - 1.5, e.y * miniScale - 1.5, 3, 3);
 }
+ctx.restore();
+// Fixed player marker and a bright forward arrow.
+const playerMiniX = miniOffsetX + miniW/2;
+const playerMiniY = miniOffsetY + miniH/2;
 ctx.fillStyle = '#fff';
-ctx.fillRect(miniOffsetX + player.x * miniScale - 2, miniOffsetY + player.y * miniScale - 2, 4, 4);
+ctx.fillRect(playerMiniX - 2, playerMiniY - 2, 4, 4);
+ctx.fillStyle = '#35e8ff';
+ctx.beginPath();
+ctx.moveTo(playerMiniX, playerMiniY - 9);
+ctx.lineTo(playerMiniX - 5, playerMiniY + 4);
+ctx.lineTo(playerMiniX + 5, playerMiniY + 4);
+ctx.closePath();
+ctx.fill();
+ctx.font = 'bold 9px monospace';
+ctx.textAlign = 'center';
+ctx.fillStyle = '#35e8ff';
+ctx.fillText('N', miniOffsetX + miniW/2, miniOffsetY - 7);
 const reloadOffset = player.reloadTimer > 0 ? Math.sin((player.reloadTimer / player.reloadMax) * Math.PI) * 75 : 0;
 const gunX = (SCREEN_W / 2 + 60) * (1 - aimProgress) + (SCREEN_W / 2 - 22) * aimProgress;
 const gunY = (SCREEN_H - 120) * (1 - aimProgress) + (SCREEN_H - 95) * aimProgress + gunRecoil + reloadOffset;
