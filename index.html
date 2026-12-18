@@ -1542,6 +1542,12 @@ function drawFirstPersonWeapon(gunX, gunY) {
   const kind=def.id, kick=muzzleFlash>0?3:0;
   ctx.save();
   ctx.translate(Math.round(gunX),Math.round(gunY+kick));
+  // Unified over-the-weapon perspective: muzzle points toward the upper-left,
+  // while the receiver, magazine and supporting arm sit close to the lower-right.
+  // This is applied before drawing every weapon type so pistols, rifles,
+  // shotguns, snipers and the minigun share the same first-person camera angle.
+  ctx.rotate(-0.48);
+  ctx.scale(1.12,1.08);
   ctx.imageSmoothingEnabled=false;
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
   const poly=(p,c,edge='#080d12')=>{ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.stroke();};
