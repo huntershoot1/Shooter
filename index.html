@@ -210,6 +210,11 @@
     .itemActions { display:flex; flex-direction:column; gap:5px; flex:none; }
     .dropAction { background:#48252b; color:#ffb6bd; border:1px solid #9b4652; border-radius:5px; padding:6px 9px; font-size:10px; cursor:pointer; }
     .dropAction:hover { background:#6b3039; }
+
+    .fuseAction { flex:none; background:#3b2d12; color:#ffe08a; border:1px solid #c99b35; border-radius:5px; padding:6px 9px; font-size:10px; cursor:pointer; }
+    .fuseAction:hover:not(:disabled) { background:#624817; }
+    .fuseAction:disabled { opacity:.38; cursor:not-allowed; }
+
     .emptyBag { color:#718697; text-align:center; padding:30px 8px; border:1px dashed #34495b; border-radius:7px; font-size:12px; }
     /* Crisp pixel-art treatment for inventory and day-clear screens. */
     #invModal .panel, #campModal .panel {
@@ -297,7 +302,7 @@
           <div class="sectionTitle">WEAPON ATTRIBUTES <span>LIVE STATS</span></div><div id="weaponDetail" class="weaponDetail"></div>
         </section>
         <section class="invSection"><div class="sectionTitle">BACKPACK <span id="bagCount">0 / 9</span></div>
-          <div class="bagHelp">Choose an item to equip it. Only the weapon shown in EQUIPPED LOADOUT can be used.</div><div id="bagList" class="bagList"></div>
+          <div class="bagHelp">Choose an item to equip it. Fuse two weapons of the same type to create a stronger weapon. Both materials are consumed.</div><div id="bagList" class="bagList"></div>
         </section>
       </div>
     </div>
@@ -852,6 +857,32 @@ if (item.type === 'weapon') {
 updateUI();
 renderInventoryUI();
 }
+function fuseWeaponFromBag(index) {
+  if (index < 0 || index >= player.inventory.length) return;
+  const material = player.inventory[index];
+  if (!material || material.type !== 'weapon') return;
+  // Fusion is limited to two weapons of the exact same weapon class.
+  const partnerIndex = player.inventory.findIndex((item, i) => i !== index && item.type === 'weapon' && item.wIdx === material.wIdx);
+  if (partnerIndex < 0) return;
+  const partner = player.inventory[partnerIndex];
+  const bestTier = Math.max(material.roll.tier || 1, partner.roll.tier || 1);
+  const bestRank = Math.max(material.roll.rarity.rank || 0, partner.roll.rarity.rank || 0);
+  // Normally gain one tier. At the tier cap, fusion upgrades rarity instead.
+  const resultTier = bestTier < 10 ? bestTier + 1 : 10;
+  const resultRank = bestTier >= 10 ? Math.min(RARITIES.length - 1, bestRank + 1) : bestRank;
+  const fusedRoll = generateWeaponRoll(material.wIdx, day, resultRank, resultTier);
+  // Remove both ingredients from highest index first, then store the new weapon.
+  const removeAt = [index, partnerIndex].sort((a,b)=>b-a);
+  removeAt.forEach(i => player.inventory.splice(i, 1));
+  player.inventory.push({
+    type:'weapon', wIdx:material.wIdx, roll:fusedRoll,
+    name:fusedRoll.displayName, rarity:fusedRoll.rarity,
+    color:fusedRoll.rarity.color, stats:fusedRoll.stats
+  });
+  floatingTexts.push({text:'WEAPON FUSED! TIER '+resultTier, x:SCREEN_W/2, y:SCREEN_H/2-38, alpha:1, color:'#ffe08a'});
+  updateUI();
+  renderInventoryUI();
+}
 function getDropPosition() {
   let x = player.x + Math.cos(player.angle) * 1.25;
   let y = player.y + Math.sin(player.angle) * 1.25;
@@ -919,7 +950,9 @@ else bagListEl.innerHTML = player.inventory.map((g,idx) => {
  const tierLabel = 'TIER ' + (isWeapon ? (g.roll.tier || 1) : (g.tier || 1));
  const itemName = isWeapon ? g.roll.displayName : g.name;
  const itemStats = isWeapon ? formatBonusStats(g.roll.stats) : formatBonusStats(g.stats);
- return '<div class="bagItem" style="--rarity:'+itemColor+'"><div><strong><span style="color:'+itemColor+'">'+(idx<9?'['+(idx+1)+'] ':'')+tierLabel+' · '+rarityName.toUpperCase()+'</span> · '+(isWeapon?'WEAPON · ':'')+itemName+'</strong><small>'+itemStats+'</small></div><div class="itemActions"><button class="equipAction" onclick="equipFromBag('+idx+')">EQUIP</button><button class="dropAction" onclick="dropInventoryItem('+idx+')">DROP</button></div></div>';
+ const hasMatch = isWeapon && player.inventory.some((other,j)=>j!==idx && other.type==='weapon' && other.wIdx===g.wIdx);
+ const fuseButton = isWeapon ? '<button class="fuseAction" '+(hasMatch?'':'disabled')+' onclick="fuseWeaponFromBag('+idx+')">'+(hasMatch?'FUSE +1':'NEED MATCH')+'</button>' : '';
+ return '<div class="bagItem" style="--rarity:'+itemColor+'"><div><strong><span style="color:'+itemColor+'">'+(idx<9?'['+(idx+1)+'] ':'')+tierLabel+' · '+rarityName.toUpperCase()+'</span> · '+(isWeapon?'WEAPON · ':'')+itemName+'</strong><small>'+itemStats+'</small></div><div class="itemActions">'+fuseButton+'<button class="equipAction" onclick="equipFromBag('+idx+')">EQUIP</button><button class="dropAction" onclick="dropInventoryItem('+idx+')">DROP</button></div></div>';
 }).join('');
 }
 function openCampMode() {
