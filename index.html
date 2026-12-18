@@ -358,6 +358,21 @@ const mapRows = (() => {
 })();
 const map = mapRows.rows.map(row => row.split('').map(Number));
 const buildingTiles = mapRows.buildingTiles;
+// Indoor room furnishing: desks, filing cabinets and stacked supply crates create tactical cover.
+// Each entry is a solid tile, so movement, enemy pathing and line-of-sight all respect it.
+const coverTiles = Array.from({length:map.length},()=>Array(map[0].length).fill(false));
+const interiorCover = [
+  [6,3,'desk'],[8,5,'cabinet'],[6,5,'crate'],
+  [15,3,'cabinet'],[19,3,'desk'],[19,5,'crate'],
+  [4,11,'desk'],[7,15,'cabinet'],[4,14,'crate'],
+  [15,11,'crate'],[19,11,'desk'],[20,14,'cabinet']
+];
+for(const [x,y] of interiorCover){
+  if(map[y] && map[y][x]===0){
+    map[y][x]=1;
+    coverTiles[y][x]=true;
+  }
+}
 // 5 Tiers: Normal (0 stats), Uncommon (1 stat), Rare (2 stats), Epic (3 stats), Legendary (4 stats)
 const RARITIES = [
 { rank: 0, name: 'Normal', color: '#bdc3c7', statCount: 0, mult: 1.0 },
@@ -1509,12 +1524,19 @@ zBuffer[i] = correctedDist;
 const wallHeight = (SCREEN_H / correctedDist) * zoomScale;
 const shade = Math.max(30, 220 - correctedDist * 11);
 const isBuilding = buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX];
+const isCover = coverTiles[hitCellY] && coverTiles[hitCellY][hitCellX];
 const wallTop = (SCREEN_H - wallHeight) / 2;
-ctx.fillStyle = isBuilding
+ctx.fillStyle = isCover ? 'rgb(' + Math.floor(shade*.48) + ',' + Math.floor(shade*.31) + ',' + Math.floor(shade*.18) + ')' : isBuilding
   ? 'rgb(' + Math.floor(shade*.43) + ',' + Math.floor(shade*.39) + ',' + Math.floor(shade*.32) + ')'
   : 'rgb(' + Math.floor(shade*.31) + ',' + Math.floor(shade*.35) + ',' + Math.floor(shade*.37) + ')';
 ctx.fillRect(i * 2, wallTop, 2.5, wallHeight);
-if(isBuilding){
+if(isCover){
+  ctx.fillStyle='rgba(35,22,12,.72)';
+  ctx.fillRect(i*2,wallTop+wallHeight*.18,2.5,Math.max(2,wallHeight*.12));
+  ctx.fillRect(i*2,wallTop+wallHeight*.72,2.5,Math.max(2,wallHeight*.08));
+  ctx.fillStyle='rgba(224,177,111,.32)';
+  if((hitCellX+hitCellY)%2===0)ctx.fillRect(i*2,wallTop+wallHeight*.24,2.5,Math.max(2,wallHeight*.04));
+}else if(isBuilding){
   ctx.fillStyle='rgba(18,22,24,.88)';
   ctx.fillRect(i*2,wallTop+wallHeight*.22,2.5,Math.max(2,wallHeight*.13));
   ctx.fillRect(i*2,wallTop+wallHeight*.55,2.5,Math.max(2,wallHeight*.13));
@@ -1578,7 +1600,7 @@ const miniOffsetX = SCREEN_W - map[0].length * miniScale - 10;
 const miniOffsetY = 10;
 for (let y = 0; y < map.length; y++) {
 for (let x = 0; x < map[y].length; x++) {
-ctx.fillStyle = map[y][x] === 1 ? (buildingTiles[y][x] ? '#b18c68' : '#69777e') : 'rgba(0,0,0,0.55)';
+ctx.fillStyle = map[y][x] === 1 ? (coverTiles[y][x] ? '#a87945' : (buildingTiles[y][x] ? '#b18c68' : '#69777e')) : 'rgba(0,0,0,0.55)';
 ctx.fillRect(miniOffsetX + x * miniScale, miniOffsetY + y * miniScale, miniScale, miniScale);
 }
 }
