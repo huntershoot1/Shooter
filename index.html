@@ -1605,17 +1605,17 @@ const shade = Math.max(30, 220 - correctedDist * 11);
 const isBuilding = buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX];
 const isCover = coverTiles[hitCellY] && coverTiles[hitCellY][hitCellX];
 const renderedWallHeight = isCover ? wallHeight * 0.48 : wallHeight;
-const wallTop = (SCREEN_H - renderedWallHeight) / 2 + (wallHeight - renderedWallHeight) / 2;
+const wallTop = SCREEN_H / 2 + wallHeight / 2 - renderedWallHeight;
 ctx.fillStyle = isCover ? 'rgb(' + Math.floor(shade*.48) + ',' + Math.floor(shade*.31) + ',' + Math.floor(shade*.18) + ')' : isBuilding
   ? 'rgb(' + Math.floor(shade*.43) + ',' + Math.floor(shade*.39) + ',' + Math.floor(shade*.32) + ')'
   : 'rgb(' + Math.floor(shade*.31) + ',' + Math.floor(shade*.35) + ',' + Math.floor(shade*.37) + ')';
-ctx.fillRect(i * 2, wallTop, 2.5, wallHeight);
+ctx.fillRect(i * 2, wallTop, 2.5, renderedWallHeight);
 if(isCover){
   ctx.fillStyle='rgba(35,22,12,.72)';
-  ctx.fillRect(i*2,wallTop+wallHeight*.18,2.5,Math.max(2,wallHeight*.12));
-  ctx.fillRect(i*2,wallTop+wallHeight*.72,2.5,Math.max(2,wallHeight*.08));
+  ctx.fillRect(i*2,wallTop+renderedWallHeight*.18,2.5,Math.max(2,renderedWallHeight*.12));
+  ctx.fillRect(i*2,wallTop+renderedWallHeight*.72,2.5,Math.max(2,renderedWallHeight*.08));
   ctx.fillStyle='rgba(224,177,111,.32)';
-  if((hitCellX+hitCellY)%2===0)ctx.fillRect(i*2,wallTop+wallHeight*.24,2.5,Math.max(2,wallHeight*.04));
+  if((hitCellX+hitCellY)%2===0)ctx.fillRect(i*2,wallTop+renderedWallHeight*.24,2.5,Math.max(2,renderedWallHeight*.04));
 }else if(isBuilding){
   ctx.fillStyle='rgba(18,22,24,.88)';
   ctx.fillRect(i*2,wallTop+wallHeight*.22,2.5,Math.max(2,wallHeight*.13));
