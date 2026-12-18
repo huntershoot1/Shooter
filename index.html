@@ -335,26 +335,15 @@ const NUM_RAYS = SCREEN_W / 2;
 const MAX_DEPTH = 28;
 
 // 26x18 Large 3D Map
-const mapRows = [
-  "11111111111111111111111111",
-  "10000000100000000100000001",
-  "10000000100000000100000001",
-  "10011100000011000000111001",
-  "10010000000011000000001001",
-  "10010000110000001100001001",
-  "10000000110000001100000001",
-  "11100000000000000000000111",
-  "10000011000011000011000001",
-  "10000011000011000011000001",
-"11100000000000000000000111",
-"10000000110000001100000001",
-"10010000110000001100001001",
-"10010000000011000000001001",
-"10011100000011000000111001",
-"10000000100000000100000001",
-"10000000100000000100000001",
-"11111111111111111111111111"
-];
+// Open combat arena: perimeter structures, broken firing lanes and scattered hard cover.
+const mapRows = (() => {
+const width=26,height=18;
+const grid=Array.from({length:height},(_,y)=>Array.from({length:width},(_,x)=>(x===0||y===0||x===width-1||y===height-1)?1:0));
+const blocks=[[3,3,5,1],[3,4,1,2],[8,3,3,1],[17,3,4,1],[22,4,1,2],[6,7,4,1],[16,7,4,1],[11,5,1,2],[14,10,1,2],[3,12,4,1],[19,12,4,1],[8,14,3,1],[16,14,3,1]];
+for(const [x,y,w,h] of blocks) for(let yy=y;yy<y+h;yy++) for(let xx=x;xx<x+w;xx++) if(grid[yy]&&grid[yy][xx]!==undefined) grid[yy][xx]=1;
+for(let x=10;x<=15;x++){grid[8][x]=0;grid[9][x]=0;}
+return grid.map(row=>row.join(''));
+})();
 const map = mapRows.map(row => row.split('').map(Number));
 // 5 Tiers: Normal (0 stats), Uncommon (1 stat), Rare (2 stats), Epic (3 stats), Legendary (4 stats)
 const RARITIES = [
@@ -1308,115 +1297,52 @@ ctx.fillText('\u2605', screenX, boxY + size * 0.58);
 }
 }
 function draw3DEnemy(screenX, dist, enemy, zoomScale) {
-const archetype = enemy.type || 'raider';
-const sizeFactor = archetype === 'brute' ? 1.20 : archetype === 'runner' ? 0.88 : 1;
-const h = (SCREEN_H / dist) * 0.78 * zoomScale * sizeFactor;
-const w = h * (archetype === 'brute' ? 0.64 : 0.55);
-const bob = Math.sin(animTime + enemy.phase) * (h * 0.03);
-const baseY = SCREEN_H / 2 + (SCREEN_H / dist) * 0.45 * zoomScale;
-const topY = baseY - h + bob;
-const shade = Math.max(0.25, Math.min(1, 1.15 - dist * 0.06));
-const isHit = enemy.hitFlash > 0;
-const palette = archetype === 'brute' ? [105,75,55] : archetype === 'scout' ? [45,125,105] : archetype === 'runner' ? [135,105,45] : [120,35,40];
-const c = (r, g, b) => isHit
-? 'rgb(255, 255, 255)'
-: 'rgb(' + Math.floor(r * shade) + ',' + Math.floor(g * shade) + ',' + Math.floor(b * shade) + ')';
-ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-ctx.beginPath();
-ctx.ellipse(screenX, baseY, w * 0.65, h * 0.08, 0, 0, Math.PI * 2);
-ctx.fill();
-const legW = w * 0.24;
-const legH = h * 0.34;
-const legY = baseY - legH + bob * 0.5;
-const walkOffset = Math.sin(animTime + enemy.phase) * (h * 0.04);
-[
-{ x: screenX - w * 0.28, y: legY + walkOffset },
-{ x: screenX + w * 0.04, y: legY - walkOffset }
-].forEach(leg => {
-const grad = ctx.createLinearGradient(leg.x, 0, leg.x + legW, 0);
-grad.addColorStop(0, c(60, 65, 75));
-grad.addColorStop(0.4, c(120, 130, 145));
-grad.addColorStop(1, c(40, 45, 55));
-ctx.fillStyle = grad;
-ctx.fillRect(leg.x, leg.y, legW, legH);
-});
-const bodyW = w * 0.68;
-const bodyH = h * 0.42;
-const bodyX = screenX - bodyW / 2;
-const bodyY = topY + h * 0.26;
-const bodyGrad = ctx.createLinearGradient(bodyX, 0, bodyX + bodyW, 0);
-bodyGrad.addColorStop(0, c(palette[0]*0.65, palette[1]*0.65, palette[2]*0.65));
-bodyGrad.addColorStop(0.35, c(palette[0]+65, palette[1]+65, palette[2]+65));
-bodyGrad.addColorStop(0.75, c(palette[0]+25, palette[1]+25, palette[2]+25));
-bodyGrad.addColorStop(1, c(palette[0]*0.5, palette[1]*0.5, palette[2]*0.5));
-ctx.fillStyle = bodyGrad;
-ctx.beginPath();
-ctx.roundRect(bodyX, bodyY, bodyW, bodyH, w * 0.08);
-ctx.fill();
-// Distinct silhouette armor plates and faction markings per enemy class.
-if (archetype === 'brute') {
- ctx.fillStyle = c(45,52,62); ctx.fillRect(bodyX-bodyW*.08,bodyY+bodyH*.08,bodyW*1.16,bodyH*.30);
- ctx.fillStyle = c(190,145,75); ctx.fillRect(bodyX+bodyW*.12,bodyY+bodyH*.48,bodyW*.76,bodyH*.13);
-} else if (archetype === 'scout') {
- ctx.strokeStyle = c(90,235,190); ctx.lineWidth = Math.max(1,w*.035); ctx.strokeRect(bodyX+bodyW*.12,bodyY+bodyH*.12,bodyW*.76,bodyH*.72);
-} else if (archetype === 'runner') {
- ctx.fillStyle = c(235,190,65); ctx.beginPath(); ctx.moveTo(screenX,bodyY+bodyH*.15); ctx.lineTo(screenX+w*.12,bodyY+bodyH*.5); ctx.lineTo(screenX,bodyY+bodyH*.85); ctx.lineTo(screenX-w*.12,bodyY+bodyH*.5); ctx.fill();
-} else {
- ctx.fillStyle = c(35,45,55); ctx.fillRect(bodyX+bodyW*.18,bodyY+bodyH*.16,bodyW*.64,bodyH*.18);
-}
-ctx.fillStyle = c(255, 190, 50);
-ctx.beginPath();
-ctx.arc(screenX, bodyY + bodyH * 0.45, w * 0.1, 0, Math.PI * 2);
-ctx.fill();
-const armW = w * 0.18;
-const armH = h * 0.36;
-[-1, 1].forEach(dir => {
-const armX = dir === -1 ? bodyX - armW * 0.85 : bodyX + bodyW - armW * 0.15;
-const armY = bodyY + h * 0.03 - dir * walkOffset * 0.7;
-const armGrad = ctx.createLinearGradient(armX, 0, armX + armW, 0);
-armGrad.addColorStop(0, c(90, 20, 20));
-armGrad.addColorStop(0.5, c(190, 45, 45));
-armGrad.addColorStop(1, c(60, 15, 15));
-ctx.fillStyle = armGrad;
-ctx.beginPath();
-ctx.roundRect(armX, armY, armW, armH, armW * 0.4);
-ctx.fill();
-});
-// Shoulder pads, with heavier armor on brutes.
-ctx.fillStyle = c(archetype === 'brute' ? 175 : 55, archetype === 'brute' ? 135 : 65, archetype === 'brute' ? 90 : 78);
-ctx.fillRect(bodyX-armW*.45,bodyY+bodyH*.02,armW*.72,armH*.34);
-ctx.fillRect(bodyX+bodyW-armW*.27,bodyY+bodyH*.02,armW*.72,armH*.34);
-const headR = w * (archetype === 'brute' ? 0.27 : archetype === 'runner' ? 0.21 : 0.24);
-const headY = topY + headR;
-const headGrad = ctx.createRadialGradient(
-screenX - headR * 0.3, headY - headR * 0.3, headR * 0.1,
-screenX, headY, headR
-);
-headGrad.addColorStop(0, c(255, 90, 90));
-headGrad.addColorStop(0.6, c(180, 30, 30));
-headGrad.addColorStop(1, c(70, 10, 10));
-ctx.fillStyle = headGrad;
-ctx.beginPath();
-ctx.arc(screenX, headY, headR, 0, Math.PI * 2);
-ctx.fill();
-ctx.fillStyle = enemy.attackFlash > 0 ? '#ff2222' : (archetype === 'brute' ? '#ff9b42' : archetype === 'scout' ? '#7dffdb' : archetype === 'runner' ? '#ffe36e' : '#00ffff');
-ctx.fillRect(screenX - headR * 0.65, headY - headR * 0.15, headR * 1.3, headR * 0.32);
-if (enemy.attackFlash > 0) {
-ctx.strokeStyle = 'rgba(255, 50, 50, 0.85)';
-ctx.lineWidth = Math.max(2, 12 / dist);
-ctx.beginPath();
-ctx.moveTo(screenX, bodyY + bodyH * 0.45);
-ctx.lineTo(SCREEN_W / 2, SCREEN_H * 0.85);
-ctx.stroke();
-}
-const barW = w * 0.9;
-const barH = Math.max(4, h * 0.035);
-const barX = screenX - barW / 2;
-const barY = topY - barH - 8;
-ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-ctx.fillRect(barX, barY, barW, barH);
-ctx.fillStyle = '#ff4444';
-ctx.fillRect(barX, barY, barW * (enemy.hp / enemy.maxHp), barH);
+const type=enemy.type||'raider', scale=type==='brute'?1.18:type==='runner'?.9:1;
+const h=(SCREEN_H/dist)*.82*zoomScale*scale,w=h*(type==='brute'?.62:.52);
+const bob=Math.sin(animTime*1.8+enemy.phase)*h*.018,baseY=SCREEN_H/2+(SCREEN_H/dist)*.45*zoomScale,topY=baseY-h+bob;
+const shade=Math.max(.3,Math.min(1,1.12-dist*.055)),hit=enemy.hitFlash>0;
+const col=hex=>{if(hit)return '#f2eee0';const n=parseInt(hex.slice(1),16),r=Math.floor(((n>>16)&255)*shade),g=Math.floor(((n>>8)&255)*shade),b=Math.floor((n&255)*shade);return 'rgb('+r+','+g+','+b+')';};
+const px=Math.max(1,Math.round(w*.055));
+const draw=(x,y,ww,hh,color)=>{ctx.fillStyle=col(color);ctx.fillRect(Math.round(x/px)*px,Math.round(y/px)*px,Math.max(px,Math.round(ww/px)*px),Math.max(px,Math.round(hh/px)*px));};
+ctx.fillStyle='rgba(0,0,0,.42)';ctx.fillRect(screenX-w*.42,baseY-h*.015,w*.84,h*.045);
+const stride=Math.sin(animTime*2.5+enemy.phase)*h*.035;
+draw(screenX-w*.28,baseY-h*.31+stride,w*.22,h*.29,'#333b35');
+draw(screenX+w*.05,baseY-h*.31-stride,w*.22,h*.29,'#29332e');
+draw(screenX-w*.31,baseY-h*.055+stride,w*.3,h*.055,'#171d1a');
+draw(screenX+w*.01,baseY-h*.055-stride,w*.3,h*.055,'#171d1a');
+const bodyY=topY+h*.32,bodyH=h*.36,bodyW=w*.67,bodyX=screenX-bodyW/2;
+const uniform=type==='brute'?'#4a5142':type==='scout'?'#59634b':type==='runner'?'#756344':'#485747';
+draw(bodyX,bodyY,bodyW,bodyH,uniform);
+draw(bodyX+w*.07,bodyY+h*.035,bodyW*.86,bodyH*.62,'#303a32');
+draw(bodyX+w*.13,bodyY+h*.10,bodyW*.28,bodyH*.19,'#66705a');
+draw(bodyX+w*.53,bodyY+h*.10,bodyW*.28,bodyH*.19,'#66705a');
+draw(bodyX+w*.39,bodyY+h*.07,bodyW*.22,bodyH*.43,'#252d29');
+draw(bodyX+w*.18,bodyY+h*.34,bodyW*.64,h*.035,'#b49a61');
+draw(bodyX-w*.16,bodyY+h*.025,w*.2,h*.11,'#353f36');
+draw(bodyX+bodyW-w*.04,bodyY+h*.025,w*.2,h*.11,'#353f36');
+draw(bodyX-w*.12,bodyY+h*.10,w*.18,h*.25,'#59634d');
+draw(bodyX+bodyW-w*.06,bodyY+h*.10,w*.18,h*.25,'#59634d');
+draw(bodyX-w*.13,bodyY+h*.23,w*.18,h*.18,'#343b32');
+draw(bodyX+bodyW-w*.04,bodyY+h*.22,w*.18,h*.18,'#343b32');
+// Rifle silhouette held across the tactical vest.
+draw(screenX-w*.25,bodyY+h*.38,w*.52,h*.035,'#161b19');
+draw(screenX-w*.06,bodyY+h*.34,w*.34,h*.045,'#242a27');
+draw(screenX+w*.20,bodyY+h*.345,w*.15,h*.025,'#111614');
+draw(screenX-w*.12,bodyY+h*.37,w*.045,h*.10,'#171c19');
+// Neck and helmet with face shield.
+draw(screenX-w*.11,topY+h*.23,w*.22,h*.10,'#9a8668');
+const headW=w*(type==='brute'?.34:.29),headH=h*.18,headX=screenX-headW/2,headY=topY+h*.10;
+draw(headX,headY,headW,headH,'#9b896d');
+draw(headX-w*.045,headY-h*.035,headW*1.09,headH*.47,'#333d35');
+draw(headX-w*.075,headY+headH*.16,headW*1.15,headH*.18,'#222a25');
+draw(screenX-headW*.31,headY+headH*.53,headW*.62,headH*.10,'#171d1a');
+if(type==='brute'){draw(bodyX+bodyW*.32,bodyY+h*.16,bodyW*.36,h*.055,'#b28a4e');draw(bodyX+bodyW*.36,bodyY+h*.25,bodyW*.28,h*.045,'#252c27');}
+else if(type==='scout')draw(bodyX+bodyW*.68,bodyY+h*.10,bodyW*.12,h*.09,'#a6b58b');
+else if(type==='runner')draw(bodyX+bodyW*.12,bodyY+h*.19,bodyW*.17,h*.08,'#b28a4e');
+if(enemy.attackFlash>0){ctx.strokeStyle='rgba(255,170,75,.85)';ctx.lineWidth=Math.max(2,8/dist);ctx.beginPath();ctx.moveTo(screenX,bodyY+bodyH*.45);ctx.lineTo(SCREEN_W/2,SCREEN_H*.85);ctx.stroke();}
+const barW=w*.9,barH=Math.max(3,h*.025),barX=screenX-barW/2,barY=topY-barH-5;
+ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(barX,barY,barW,barH);
+ctx.fillStyle='#c94c3d';ctx.fillRect(barX,barY,barW*Math.max(0,enemy.hp/enemy.maxHp),barH);
 }
 function drawHitIndicators() {
 const cx = SCREEN_W / 2;
