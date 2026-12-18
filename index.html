@@ -1504,69 +1504,58 @@ ctx.restore();
 }
 }
 function drawFirstPersonWeapon(gunX, gunY) {
- const wDef=getWeaponDef(player.curWeaponIdx), wRoll=player.weapons[player.curWeaponIdx].roll;
- const rarityColor=wRoll.rarity.rank>0?wRoll.rarity.color:(player.equipped.barrel?player.equipped.barrel.color:'#687780');
- const kind=wDef.id, recoil=muzzleFlash>0?2:0;
- ctx.save();
- // Soft weapon shadow gives the first-person model depth.
- ctx.translate(gunX,gunY+recoil);
- ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=18;ctx.shadowOffsetX=8;ctx.shadowOffsetY=12;
- const poly=(pts,fill,stroke)=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}};
- const metal=(x,y,w,h,light='#71818a',dark='#18232b')=>{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#c1cbd0');g.addColorStop(.13,light);g.addColorStop(.48,'#46545d');g.addColorStop(.78,dark);g.addColorStop(1,'#0c1218');ctx.fillStyle=g;ctx.fillRect(x,y,w,h);};
- const grip=(x,y,w,h)=>{const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,'#59636a');g.addColorStop(.35,'#252d33');g.addColorStop(1,'#080d12');poly([[x,y],[x+w,y+3],[x+w-3,y+h],[x+3,y+h-4]],g,'#070b0f');ctx.save();ctx.strokeStyle='rgba(170,185,190,.25)';ctx.lineWidth=1;for(let k=0;k<6;k++){ctx.beginPath();ctx.moveTo(x+4,y+12+k*8);ctx.lineTo(x+w-5,y+17+k*8);ctx.stroke();}ctx.restore();};
- // Supporting gloved hand and forearm, rendered behind the weapon.
- ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
- const arm=ctx.createLinearGradient(24,90,105,230);arm.addColorStop(0,'#68746b');arm.addColorStop(.45,'#303b35');arm.addColorStop(1,'#111a18');
- poly([[18,82],[64,67],[108,166],[82,238],[-5,238]],arm,'#101714');
- poly([[24,102],[67,91],[96,166],[76,195],[35,166]],'#48554b','#17201b');
- // Receiver and barrel geometry differ by weapon class.
+ const def=getWeaponDef(player.curWeaponIdx), roll=player.weapons[player.curWeaponIdx].roll;
+ const rarity=roll.rarity.rank>0?roll.rarity.color:(player.equipped.barrel?player.equipped.barrel.color:'#687780');
+ const kind=def.id, kick=muzzleFlash>0?3:0;
+ ctx.save();ctx.translate(Math.round(gunX),Math.round(gunY+kick));
+ ctx.imageSmoothingEnabled=false;
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
+ const poly=(points,color,edge='#080d12')=>{ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.stroke();};
+ const metal=(x,y,w,h)=>{rect(x,y,w,h,'#111820');rect(x+3,y+2,w-6,h-4,'#53636c');rect(x+4,y+3,Math.max(2,w*.22),h-6,'#aab7bc');rect(x+w*.72,y+3,Math.max(2,w*.18),h-6,'#293943');rect(x+5,y+4,w-10,3,'#d0d9dc');};
+ const grip=(x,y,w,h)=>{poly([[x,y],[x+w,y+2],[x+w-4,y+h],[x+4,y+h-3]],'#202a30');rect(x+4,y+9,w-9,5,'#59656b');for(let i=0;i<6;i++)rect(x+5,y+17+i*9,w-11,3,'#0c1318');rect(x+5,y+17,w-11,3,'#69747a');};
+ // Blocky sleeve and glove, kept behind the gun.
+ poly([[18,82],[60,70],[91,101],[119,183],[91,235],[8,235],[-5,181]],'#25352d','#101a15');
+ poly([[25,96],[59,88],[82,119],[103,180],[77,202],[35,165]],'#52634e','#17231b');
+ rect(35,112,26,10,'#758365');rect(44,125,30,8,'#394b3b');rect(31,151,43,7,'#1a2820');
+ // Weapon silhouettes: pixel-stepped outlines with separate light and shadow planes.
  if(kind==='pistol'){
-  poly([[16,18],[31,4],[40,-20],[57,-20],[61,4],[55,25],[52,76],[39,96],[20,91],[13,64]],'#202c35','#080d12');
-  metal(30,-43,20,78,'#8999a2','#17232c');
-  poly([[27,-43],[30,-51],[50,-51],[53,-43]],'#a9b6bc','#121a20');
-  poly([[20,5],[48,0],[55,20],[48,44],[22,43]],'#596973','#101820');
-  grip(19,39,30,77);
-  metal(33,-61,12,20,'#9aaab1','#26343c');
+  poly([[13,18],[23,7],[26,-20],[59,-20],[63,1],[57,24],[55,67],[48,91],[23,91],[17,70]],'#34434b');
+  metal(30,-49,21,75);rect(34,-54,13,8,'#9aa8ad');rect(35,-46,8,63,'#c0c9cc');
+  poly([[20,9],[48,3],[56,22],[50,45],[22,43]],'#65747b');rect(24,14,25,5,'#9aa8ad');
+  grip(19,42,31,72);rect(24,49,19,5,'#52616a');
+  rect(32,-64,13,10,'#1a252c');rect(35,-61,7,4,'#7ed1d2');
  }else if(kind==='sniper'){
-  poly([[4,15],[25,-5],[65,-7],[75,13],[69,54],[43,69],[18,59]],'#27343d','#080d12');
-  grip(26,48,34,94);
-  metal(29,-116,23,119,'#9aa8ae','#121a20');
-  metal(24,-91,34,12,'#202a31','#05090d');
-  // Scope with raised rings and glass.
-  poly([[12,-52],[16,-67],[65,-67],[70,-52],[64,-39],[18,-39]],'#131d25','#05090d');
-  metal(17,-65,48,8,'#82939c','#111a21');
-  const glass=ctx.createLinearGradient(18,-61,62,-43);glass.addColorStop(0,'#a6f3f0');glass.addColorStop(.5,'#276c80');glass.addColorStop(1,'#101d2b');
-  ctx.fillStyle=glass;ctx.fillRect(21,-59,39,5);
+  poly([[2,16],[18,0],[63,-5],[77,12],[72,49],[54,68],[18,62],[5,43]],'#2c3941');
+  grip(26,48,34,92);metal(30,-122,21,125);
+  rect(23,-91,35,12,'#10181e');rect(26,-88,29,5,'#697981');
+  poly([[12,-52],[17,-68],[65,-68],[71,-53],[66,-38],[17,-38]],'#17232b');
+  rect(17,-64,49,8,'#788991');rect(21,-62,40,4,'#51a6b2');rect(26,-60,25,2,'#b1e3dc');
+  rect(36,-77,12,8,'#202d34');
  }else if(kind==='minigun'){
-  poly([[-12,10],[5,-9],[67,-10],[82,15],[76,86],[51,108],[4,91]],'#26333b','#080d12');
-  grip(7,66,30,88);
-  for(let j=0;j<3;j++){const x=8+j*22+Math.sin(animTime*8+j)*1.5;metal(x,-86,13,150,'#9ca9af','#111a21');ctx.fillStyle='#080d12';ctx.fillRect(x+3,-82,7,140);}
-  metal(-8,-24,85,13,'#64747c','#111a20');metal(-8,14,85,12,'#596971','#0b1116');
-  poly([[0,-8],[12,-24],[63,-24],[76,-8],[68,30],[8,30]],'#3e4c54','#10171c');
+  poly([[-13,12],[-4,-8],[68,-8],[84,13],[79,82],[54,106],[2,94],[-12,67]],'#2a373e');
+  grip(6,66,31,87);
+  for(let i=0;i<3;i++){const x=8+i*23;metal(x,-91,13,158);rect(x+4,-85,5,143,'#111a20');rect(x+2,-87,8,5,'#c0c9cc');}
+  rect(-10,-27,88,14,'#111a20');rect(-8,-24,84,7,'#75858c');rect(-10,14,88,13,'#111a20');rect(-7,17,82,6,'#5d6c74');
+  poly([[0,-7],[12,-26],[65,-26],[78,-7],[70,29],[8,29]],'#44535a');
  }else{
-  // Assault rifle / battle rifle: stock, angled receiver, handguard and long barrel.
-  poly([[1,24],[18,8],[38,7],[49,25],[42,65],[18,73],[2,55]],'#4b3e30','#15120e');
+  // Rifle: stock, receiver, handguard, top rail and optic.
+  poly([[0,22],[11,9],[39,8],[50,27],[43,65],[18,74],[2,55]],'#51402d');rect(6,20,32,8,'#816347');rect(7,34,29,5,'#30271f');
   grip(24,59,33,95);
-  poly([[8,12],[26,-7],[69,-8],[82,13],[74,62],[52,77],[18,61]],'#25333b','#070c10');
-  metal(31,-104,19,104,'#89989f','#111a20');
-  poly([[22,-18],[27,-29],[66,-29],[73,-15],[67,13],[26,15]],'#4b5a62','#101820');
-  metal(13,-4,58,10,'#84939a','#18232b');
-  // Top rail and mounted optic.
-  metal(30,-38,32,7,'#a5b0b5','#10171d');
-  poly([[36,-54],[42,-61],[57,-61],[63,-54],[60,-38],[39,-38]],'#17232b','#05090d');
-  ctx.fillStyle='#55c5d1';ctx.fillRect(43,-55,12,3);
+  poly([[8,13],[22,-7],[69,-9],[84,12],[77,60],[55,77],[17,63]],'#293840');
+  rect(16,4,55,13,'#66767d');rect(18,7,48,4,'#a0adb1');rect(18,20,51,25,'#394951');rect(23,24,39,5,'#75858b');
+  metal(32,-112,18,108);rect(35,-119,12,10,'#18242b');rect(38,-116,6,4,'#aab7bc');
+  rect(13,-5,60,10,'#111a20');rect(17,-2,52,4,'#8b999e');
+  poly([[34,-53],[40,-62],[59,-62],[65,-52],[61,-37],[38,-37]],'#18252d');rect(40,-55,18,5,'#63aeb8');rect(43,-54,11,2,'#b0e5dc');
  }
- // Weapon-specific rarity accents, machined seams, bolts and edge highlights.
- ctx.shadowBlur=0;
- const accent=ctx.createLinearGradient(-5,0,80,0);accent.addColorStop(0,rarityColor);accent.addColorStop(.5,'#e3edf0');accent.addColorStop(1,rarityColor);
- ctx.fillStyle=accent;ctx.fillRect(27,kind==='pistol'?-2:-13,kind==='minigun'?48:35,3);
- ctx.strokeStyle='rgba(220,235,240,.55)';ctx.lineWidth=1;
- ctx.beginPath();ctx.moveTo(18,18);ctx.lineTo(26,8);ctx.lineTo(59,8);ctx.stroke();
- for(const p of [[24,25],[57,25],[24,49],[58,49]]){ctx.fillStyle='#aebbc0';ctx.beginPath();ctx.arc(p[0],p[1],2.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26343b';ctx.beginPath();ctx.arc(p[0]-.5,p[1]-.5,.8,0,Math.PI*2);ctx.fill();}
- // Muzzle flash and sparks.
- if(muzzleFlash>0){const flash=ctx.createRadialGradient(40,-115,2,40,-115,34);flash.addColorStop(0,'#fffbd0');flash.addColorStop(.35,'#ffcf54');flash.addColorStop(1,'rgba(255,100,20,0)');ctx.fillStyle=flash;ctx.beginPath();ctx.arc(40,-115,34,0,Math.PI*2);ctx.fill();poly([[40,-145],[47,-119],[65,-128],[52,-108],[70,-99],[46,-101],[39,-80],[34,-103],[15,-95],[29,-113],[14,-126],[35,-119]],'#fff0a0');}
- // Final cool rim light sells the metallic 3D surface.
- ctx.strokeStyle='rgba(190,220,230,.22)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(29,-95);ctx.lineTo(29,-25);ctx.lineTo(23,10);ctx.stroke();
+ // Chunky rarity stripe and pixel bolts.
+ rect(25,kind==='pistol'?-3:-13,kind==='minigun'?49:35,5,'#0b1116');
+ rect(28,kind==='pistol'?-2:-12,kind==='minigun'?43:29,2,rarity);
+ for(const p of [[24,26],[57,26],[24,48],[57,48]]){rect(p[0],p[1],5,5,'#11191f');rect(p[0]+1,p[1]+1,2,2,'#c3ced1');}
+ rect(18,15,5,3,'#a9b7bc');rect(63,14,5,3,'#11191f');
+ // Pixel-art muzzle flash.
+ if(muzzleFlash>0){rect(32,-142,18,13,'#fff5b0');rect(24,-132,10,10,'#ffb52e');rect(49,-136,11,9,'#ffcf48');rect(36,-157,8,13,'#fff2a0');rect(18,-145,9,7,'#ff8b24');rect(54,-148,9,7,'#ff8b24');}
+ // Dark offset edge creates a compact 2.5D silhouette without smooth gradients.
+ rect(-2,225,94,8,'rgba(0,0,0,.18)');
  ctx.restore();
 }
 
