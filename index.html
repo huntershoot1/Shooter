@@ -844,9 +844,9 @@ function startDay(dayNum) {
 items = [];
 campMode = false;
 campModalEl.style.display = 'none';
-const count = 10 + dayNum * 3;
-const enemyHp = 130 + dayNum * 32;
-const enemyDmg = 16 + Math.min(30, dayNum * 3);
+const count = 14 + dayNum * 4;
+const enemyHp = 160 + dayNum * 40;
+const enemyDmg = 20 + Math.min(40, dayNum * 4);
 const newEnemies = [];
 for (let i = 0; i < count; i++) {
 const pos = findEmptySpot(4.5);
@@ -859,7 +859,7 @@ maxHp: enemyHp,
 damage: enemyDmg,
 alive: true,
 phase: Math.random() * Math.PI * 2,
-cooldown: 70 + Math.floor(Math.random() * 60),
+cooldown: 48 + Math.floor(Math.random() * 42),
 hitFlash: 0,
 attackFlash: 0
 });
@@ -1376,17 +1376,17 @@ if (enemy.attackFlash > 0) enemy.attackFlash--;
 const dx = player.x - enemy.x;
 const dy = player.y - enemy.y;
 const dist = Math.hypot(dx, dy);
-const chaseSpeed = Math.min(0.025, 0.011 + day * 0.0009);
-if (dist > 1.5 && dist < 13) {
+const chaseSpeed = Math.min(0.032, 0.013 + day * 0.0011);
+if (dist > 1.3 && dist < 17) {
 const vx = (dx / dist) * chaseSpeed;
 const vy = (dy / dist) * chaseSpeed;
 if (map[Math.floor(enemy.y)][Math.floor(enemy.x + vx)] === 0) enemy.x += vx;
 if (map[Math.floor(enemy.y + vy)][Math.floor(enemy.x)] === 0) enemy.y += vy;
 }
-if (dist < 9.0 && !isWallBetween(enemy.x, enemy.y, player.x, player.y)) {
+if (dist < 10.5 && !isWallBetween(enemy.x, enemy.y, player.x, player.y)) {
 enemy.cooldown--;
 if (enemy.cooldown <= 0) {
-enemy.cooldown = Math.max(28, 72 - day * 3);
+enemy.cooldown = Math.max(20, 62 - day * 2);
 enemy.attackFlash = 10;
 const reduction = stats.defensePct / 100;
 const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
