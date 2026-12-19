@@ -822,21 +822,23 @@ function pickAmmoWeaponIdx() {
 return player.curWeaponIdx;
 }
 function spawnItemsForDay() {
-for (let i = 0; i < 2; i++) {
+for (let i = 0; i < 4; i++) {
 const posH = findEmptySpot(3.0);
 items.push({ x: posH.x, y: posH.y, type: 'health', active: true, phase: Math.random() * 6 });
 }
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 6; i++) {
 const posA = findEmptySpot(3.0);
 items.push({ x: posA.x, y: posA.y, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), active: true, phase: Math.random() * 6 });
 }
-for (let i = 0; i < 2; i++) {
+for (let i = 0; i < 4; i++) {
 const posG = findEmptySpot(3.5);
 items.push({ x: posG.x, y: posG.y, type: 'gear', gearData: generateRandomGear(day), active: true, phase: Math.random() * 6 });
 }
+for (let i = 0; i < 2; i++) {
 const wIdx = Math.floor(Math.random() * WEAPON_DEFS.length);
 const posW = findEmptySpot(4.0);
 items.push({ x: posW.x, y: posW.y, type: 'weapon', weaponRoll: generateWeaponRoll(wIdx, day), active: true, phase: Math.random() * 6 });
+}
 }
 function startDay(dayNum) {
 items = [];
@@ -1210,19 +1212,23 @@ y: SCREEN_H / 2 - 45,
 alpha: 1,
 color: '#00ff88'
 });
-if (Math.random() < 0.40) {
+const dropOneItem = (offset = 0) => {
 const roll = Math.random();
+const dropX = targetEnemy.x + (offset ? (Math.random() - 0.5) * 0.5 : 0);
+const dropY = targetEnemy.y + (offset ? (Math.random() - 0.5) * 0.5 : 0);
 if (roll < 0.22) {
 const wIdx = Math.floor(Math.random() * WEAPON_DEFS.length);
-items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'weapon', weaponRoll: generateWeaponRoll(wIdx, day), active: true, phase: 0 });
-} else if (roll < 0.48) {
-items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'gear', gearData: generateRandomGear(day), active: true, phase: 0 });
-} else if (player.hp < stats.maxHp * 0.6 || roll < 0.70) {
-items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'health', active: true, phase: 0 });
+items.push({ x: dropX, y: dropY, type: 'weapon', weaponRoll: generateWeaponRoll(wIdx, day), active: true, phase: 0 });
+} else if (roll < 0.62) {
+items.push({ x: dropX, y: dropY, type: 'gear', gearData: generateRandomGear(day), active: true, phase: 0 });
+} else if (roll < 0.82 || player.hp < stats.maxHp * 0.6) {
+items.push({ x: dropX, y: dropY, type: 'health', active: true, phase: 0 });
 } else {
-items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), active: true, phase: 0 });
+items.push({ x: dropX, y: dropY, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), active: true, phase: 0 });
 }
-}
+};
+dropOneItem();
+if (Math.random() < 0.35) dropOneItem(1);
 if (enemies.every(e => !e.alive)) {
 setTimeout(() => {
 if (!gameOver && enemies.every(e => !e.alive)) {
