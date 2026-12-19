@@ -1748,7 +1748,7 @@ var hitCellX = testX, hitCellY = testY;
 }
 const correctedDist = distToWall * Math.cos(rayAngle - player.angle);
 zBuffer[i] = correctedDist;
-const wallHeight = (SCREEN_H / correctedDist) * zoomScale;
+const wallHeight = (SCREEN_H / correctedDist) * zoomScale * ((buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX]) ? 1.6 : 1);
 const shade = Math.max(30, 220 - correctedDist * 11);
 const isBuilding = buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX];
 const isCover = coverTiles[hitCellY] && coverTiles[hitCellY][hitCellX];
@@ -1765,15 +1765,21 @@ if(isCover){
   ctx.fillStyle='rgba(224,177,111,.32)';
   if((hitCellX+hitCellY)%2===0)ctx.fillRect(i*2,wallTop+wallHeight*.24,2.5,Math.max(2,wallHeight*.04));
 }else if(isBuilding){
-  ctx.fillStyle='rgba(18,22,24,.88)';
-  ctx.fillRect(i*2,wallTop+wallHeight*.22,2.5,Math.max(2,wallHeight*.13));
-  ctx.fillRect(i*2,wallTop+wallHeight*.55,2.5,Math.max(2,wallHeight*.13));
-  ctx.fillStyle='rgba(126,163,169,.42)';
+  // Taller multi-storey facade: three window levels, deep shadow reveals and floor ledges.
+  ctx.fillStyle='rgba(18,22,24,.92)';
+  ctx.fillRect(i*2,wallTop+wallHeight*.14,2.5,Math.max(2,wallHeight*.105));
+  ctx.fillRect(i*2,wallTop+wallHeight*.405,2.5,Math.max(2,wallHeight*.105));
+  ctx.fillRect(i*2,wallTop+wallHeight*.67,2.5,Math.max(2,wallHeight*.105));
+  ctx.fillStyle='rgba(126,163,169,.46)';
   if((hitCellX+hitCellY)%3!==0){
-    ctx.fillRect(i*2,wallTop+wallHeight*.245,2.5,Math.max(2,wallHeight*.075));
-    ctx.fillRect(i*2,wallTop+wallHeight*.575,2.5,Math.max(2,wallHeight*.075));
+    ctx.fillRect(i*2,wallTop+wallHeight*.16,2.5,Math.max(2,wallHeight*.065));
+    ctx.fillRect(i*2,wallTop+wallHeight*.425,2.5,Math.max(2,wallHeight*.065));
+    ctx.fillRect(i*2,wallTop+wallHeight*.69,2.5,Math.max(2,wallHeight*.065));
   }
-  ctx.fillStyle='rgba(12,16,18,.7)';
+  ctx.fillStyle='rgba(10,13,15,.58)';
+  ctx.fillRect(i*2,wallTop+wallHeight*.37,2.5,Math.max(2,wallHeight*.018));
+  ctx.fillRect(i*2,wallTop+wallHeight*.635,2.5,Math.max(2,wallHeight*.018));
+  ctx.fillStyle='rgba(12,16,18,.82)';
   ctx.fillRect(i*2,wallTop+wallHeight*.88,2.5,Math.max(5,wallHeight*.075));
   if((hitCellX*3+hitCellY*5)%7===0){ctx.fillStyle='rgba(190,160,105,.28)';ctx.fillRect(i*2,wallTop+wallHeight*.79,2.5,Math.max(2,wallHeight*.035));}
 }else{
