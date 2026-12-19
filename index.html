@@ -1553,6 +1553,33 @@ draw(screenX-headW*.31,headY+headH*.53,headW*.62,headH*.10,'#171d1a');
 if(type==='brute'){draw(bodyX+bodyW*.32,bodyY+h*.16,bodyW*.36,h*.055,'#b28a4e');draw(bodyX+bodyW*.36,bodyY+h*.25,bodyW*.28,h*.045,'#252c27');}
 else if(type==='scout')draw(bodyX+bodyW*.68,bodyY+h*.10,bodyW*.12,h*.09,'#a6b58b');
 else if(type==='runner')draw(bodyX+bodyW*.12,bodyY+h*.19,bodyW*.17,h*.08,'#b28a4e');
+// Distinct pixel-art silhouettes and readable tactical equipment per enemy class.
+if(type==='brute'){
+  // Heavy shoulder plates, reinforced chest rig and a broad helmet ridge.
+  draw(bodyX-w*.045,bodyY+h*.015,w*.22,h*.19,'#77745d');
+  draw(bodyX+bodyW-w*.17,bodyY+h*.015,w*.22,h*.19,'#77745d');
+  draw(bodyX+w*.16,bodyY+h*.27,bodyW*.68,h*.045,'#b28a4e');
+  draw(headX-w*.08,headY-h*.07,headW*1.16,headH*.18,'#8b7954');
+  draw(screenX-w*.055,headY+headH*.59,w*.11,h*.045,'#c18a42');
+}else if(type==='scout'){
+  // Slim radio pack, shoulder antenna and a bright monocular lens.
+  draw(bodyX+bodyW*.72,bodyY-h*.015,bodyW*.28,bodyH*.48,'#263b36');
+  draw(bodyX+bodyW*.86,bodyY-h*.11,Math.max(px,w*.025),h*.15,'#a7b58b');
+  draw(screenX+headW*.12,headY+headH*.52,headW*.23,headH*.12,'#9cc7a2');
+  draw(bodyX+bodyW*.12,bodyY+h*.31,bodyW*.18,h*.045,'#b2a16d');
+}else if(type==='runner'){
+  // Lightweight chest straps and bright leg markings.
+  draw(bodyX+w*.08,bodyY+h*.04,w*.055,bodyH*.78,'#c49b53');
+  draw(bodyX+w*.57,bodyY+h*.04,w*.055,bodyH*.78,'#c49b53');
+  draw(bodyX-w*.01,baseY-h*.18,w*.13,h*.045,'#d1b36d');
+  draw(bodyX+bodyW-w*.10,baseY-h*.18,w*.13,h*.045,'#d1b36d');
+}else{
+  // Raider's scavenged shoulder pad, belt pouches and asymmetric face visor.
+  draw(bodyX-w*.04,bodyY+h*.025,w*.22,h*.16,'#8a7954');
+  draw(bodyX+w*.13,bodyY+h*.28,w*.13,h*.12,'#9b7445');
+  draw(bodyX+w*.72,bodyY+h*.28,w*.13,h*.12,'#9b7445');
+  draw(screenX+headW*.10,headY+headH*.53,headW*.28,headH*.12,'#d09b55');
+}
 if(enemy.attackFlash>0){ctx.strokeStyle='rgba(255,170,75,.85)';ctx.lineWidth=Math.max(2,8/dist);ctx.beginPath();ctx.moveTo(screenX,bodyY+bodyH*.45);ctx.lineTo(SCREEN_W/2,SCREEN_H*.85);ctx.stroke();}
 const barW=w*.9,barH=Math.max(3,h*.025),barX=screenX-barW/2,barY=topY-barH-5;
 ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(barX,barY,barW,barH);
@@ -1934,6 +1961,20 @@ ctx.textAlign = 'center';
 ctx.fillText(ft.text, ft.x, ft.y);
 ctx.restore();
 }
+// Fine drifting dust, embers and a soft edge vignette add depth without blurring pixel art.
+for(let p=0;p<34;p++){
+  const seed=p*127.1+19.7;
+  const x=((seed*37.17+animTime*(p%3===0?0.22:0.07))%(SCREEN_W+20))-10;
+  const y=((seed*19.31+Math.sin(animTime*.018+seed)*9)%(SCREEN_H+20))-10;
+  const alpha=.10+((p*7)%6)*.025;
+  ctx.fillStyle=p%9===0?'rgba(231,151,83,'+alpha+')':'rgba(205,211,190,'+alpha+')';
+  ctx.fillRect(Math.round(x),Math.round(y),p%5===0?2:1,p%5===0?2:1);
+}
+const edgeShade=ctx.createRadialGradient(SCREEN_W/2,SCREEN_H/2,SCREEN_H*.18,SCREEN_W/2,SCREEN_H/2,SCREEN_W*.72);
+edgeShade.addColorStop(0,'rgba(0,0,0,0)');
+edgeShade.addColorStop(1,'rgba(0,0,0,.34)');
+ctx.fillStyle=edgeShade;
+ctx.fillRect(0,0,SCREEN_W,SCREEN_H);
 if (damageFlash > 0) {
 ctx.fillStyle = 'rgba(255, 0, 0, ' + (damageFlash * 0.035) + ')';
 ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
