@@ -658,13 +658,13 @@ async function submitRunScore(){if(submittedRun)return;submittedRun=true;try{con
 updateGuestLabel();
 
 function rollRarity(dayLevel) {
-// Keep common equipment common at every Day; later Days do not inflate rarity.
+// Natural drops stop at Legendary. Transcendent (rank 5) is fusion-only.
 const r = Math.random() * 100;
 if (r < 62) return RARITIES[0];       // Normal: 62%
 if (r < 87) return RARITIES[1];       // Uncommon: 25%
 if (r < 96) return RARITIES[2];       // Rare: 9%
 if (r < 99) return RARITIES[3];       // Epic: 3%
-return RARITIES[4];                   // Legendary: 1%
+return RARITIES[4];                   // Legendary: 1% (natural drop cap)
 }
 function rollRandomBonusStats(statCount, dayLevel, mult) {
 const stats = { fireRatePct: 0, maxMag: 0, maxHp: 0, atk: 0, def: 0 };
