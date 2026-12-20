@@ -573,6 +573,8 @@ const SUPABASE_KEY = 'sb_publishable_NDVsI5fILNay7yDT8biLMg_XhoQWPGI';
 let kills = 0;
 let submittedRun = false;
 let guestNickname = 'Guest';
+let authReady = false;
+let saveFrameCounter = 0;
 const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let authMode = 'login';
 let currentAuthUser = null;
@@ -630,16 +632,19 @@ async function submitAuth(){
  finally{button.disabled=false;}
 }
 function applyAuthUser(user){
- currentAuthUser=user;guestNickname=(user.user_metadata&&user.user_metadata.display_name)||((user.email||'SURVIVOR').split('@')[0]);
+ if(currentAuthUser && currentAuthUser.id !== user.id) saveRunProgress();
+ currentAuthUser=user;authReady=true;guestNickname=(user.user_metadata&&user.user_metadata.display_name)||((user.email||'SURVIVOR').split('@')[0]);
  updateGuestLabel();document.getElementById('authModal').style.display='none';
  document.getElementById('accountButton').textContent='ACCOUNT';document.getElementById('signOutButton').style.display='inline-block';
+ restoreSavedRun();
 }
 async function signOutUser(){
+ saveRunProgress();
  const result=await authClient.auth.signOut({scope:'local'});
  if(result.error){alert(result.error.message);return;}
  currentAuthUser=null;guestNickname='Guest';updateGuestLabel();document.getElementById('accountButton').textContent='LOGIN / SIGN UP';document.getElementById('signOutButton').style.display='none';openAuth();
 }
-authClient.auth.getSession().then(({data,error})=>{if(error) console.warn('Session check failed:',error);if(data&&data.session) applyAuthUser(data.session.user);else openAuth();});
+authClient.auth.getSession().then(({data,error})=>{if(error) console.warn('Session check failed:',error);if(data&&data.session) applyAuthUser(data.session.user);else {authReady=true;openAuth();}});
 authClient.auth.onAuthStateChange((_event,session)=>{if(session) applyAuthUser(session.user);else if(currentAuthUser){currentAuthUser=null;guestNickname='Guest';updateGuestLabel();openAuth();}});
 function openLeaderboard(){document.getElementById('leaderboardModal').style.display='flex';loadLeaderboard();}
 function closeLeaderboard(){document.getElementById('leaderboardModal').style.display='none';}
@@ -822,19 +827,19 @@ function pickAmmoWeaponIdx() {
 return player.curWeaponIdx;
 }
 function spawnItemsForDay() {
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 2; i++) {
 const posH = findEmptySpot(3.0);
 items.push({ x: posH.x, y: posH.y, type: 'health', active: true, phase: Math.random() * 6 });
 }
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 4; i++) {
 const posA = findEmptySpot(3.0);
 items.push({ x: posA.x, y: posA.y, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), active: true, phase: Math.random() * 6 });
 }
-for (let i = 0; i < 4; i++) {
+for (let i = 0; i < 2; i++) {
 const posG = findEmptySpot(3.5);
 items.push({ x: posG.x, y: posG.y, type: 'gear', gearData: generateRandomGear(day), active: true, phase: Math.random() * 6 });
 }
-for (let i = 0; i < 2; i++) {
+for (let i = 0; i < 1; i++) {
 const wIdx = Math.floor(Math.random() * WEAPON_DEFS.length);
 const posW = findEmptySpot(4.0);
 items.push({ x: posW.x, y: posW.y, type: 'weapon', weaponRoll: generateWeaponRoll(wIdx, day), active: true, phase: Math.random() * 6 });
@@ -868,7 +873,8 @@ enemies = newEnemies;
 spawnItemsForDay();
 updateUI();
 }
-function initGame() {
+function initGame(clearSavedRun = false) {
+ if (clearSavedRun) removeSavedRun();
 const weaponsState = WEAPON_DEFS.map((w, idx) => {
 const roll = generateWeaponRoll(idx, 1, 0, 1);
 return { unlocked:idx === 0, mag:roll.variantStats.baseMag, reserve:w.initReserve, roll:roll };
@@ -1132,7 +1138,7 @@ e.preventDefault();
 if (!gameOver) shoot();
 }
 if (e.code === 'Enter' && gameOver) {
-initGame();
+initGame(true);
 }
 }
 keys[e.code] = true;
@@ -1228,8 +1234,8 @@ items.push({ x: dropX, y: dropY, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), ac
 }
 };
 // Drops are no longer guaranteed: average is about 0.83 items per kill.
-if (Math.random() < 0.75) dropOneItem();
-if (Math.random() < 0.08) dropOneItem(1);
+if (Math.random() < 0.52) dropOneItem();
+if (Math.random() < 0.04) dropOneItem(1);
 if (enemies.every(e => !e.alive)) {
 setTimeout(() => {
 if (!gameOver && enemies.every(e => !e.alive)) {
@@ -1401,6 +1407,7 @@ alpha: 1.0
 updateUI();
 if (player.hp <= 0) {
 gameOver = true;
+removeSavedRun();
 submitRunScore();
 player.isAiming = false;
 aimBadgeEl.style.opacity = '0';
@@ -2046,9 +2053,41 @@ hpBarEl.style.width = ratio + '%';
 hpBarEl.style.background = ratio > 50 ? '#2ecc71' : ratio > 25 ? '#f1c40f' : '#e74c3c';
 }
 let gameLoopErrorShown = false;
+
+function getRunSaveKey(){return currentAuthUser&&currentAuthUser.id?'pixelStrikeRun_v1_'+currentAuthUser.id:null;}
+function removeSavedRun(){try{const key=getRunSaveKey();if(key)localStorage.removeItem(key);}catch(error){console.warn('Could not clear saved run:',error);}}
+function saveRunProgress(){
+ const key=getRunSaveKey();
+ if(!authReady||!key||!player||!Array.isArray(enemies)||gameOver)return;
+ try{localStorage.setItem(key,JSON.stringify({version:1,player,enemies,items,score,day,kills,campMode,savedAt:Date.now()}));}
+ catch(error){console.warn('Could not save run progress:',error);}
+}
+function restoreSavedRun(){
+ const key=getRunSaveKey();if(!key)return false;
+ let snapshot=null;
+ try{const raw=localStorage.getItem(key);if(raw)snapshot=JSON.parse(raw);}catch(error){console.warn('Could not read saved run:',error);}
+ if(!snapshot||snapshot.version!==1||!snapshot.player||!Array.isArray(snapshot.enemies)||!Array.isArray(snapshot.items)){
+  if(snapshot)removeSavedRun();initGame();return false;
+ }
+ try{
+  player=snapshot.player;enemies=snapshot.enemies;items=snapshot.items;
+  score=Number(snapshot.score)||0;day=Math.max(1,Number(snapshot.day)||1);kills=Math.max(0,Number(snapshot.kills)||0);
+  campMode=!!snapshot.campMode;invOpen=false;gameOver=false;submittedRun=false;
+  player.isAiming=false;floatingTexts=[];hitIndicators=[];gunRecoil=0;fireCooldown=0;muzzleFlash=0;damageFlash=0;healFlash=0;
+  currentFov=BASE_FOV;aimProgress=0;aimBadgeEl.style.opacity='0';invModalEl.style.display='none';
+  if(campMode){const maxHp=getPlayerStats().maxHp;document.getElementById('campDayNum').textContent=day;document.getElementById('nextDayNum').textContent=day+1;document.getElementById('campStatus').textContent='Progress restored. HP: '+player.hp+' / '+maxHp;campModalEl.style.display='flex';}
+  else campModalEl.style.display='none';
+  updateUI();console.info('Saved survival run restored: Day '+day);return true;
+ }catch(error){console.warn('Saved run was invalid; starting a new run:',error);removeSavedRun();initGame();return false;}
+}
+window.addEventListener('beforeunload',saveRunProgress);
+window.addEventListener('pagehide',saveRunProgress);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveRunProgress();});
+
 function gameLoop() {
   try {
     update();
+    if (++saveFrameCounter >= 120) { saveFrameCounter = 0; saveRunProgress(); }
     render();
     requestAnimationFrame(gameLoop);
   } catch(error) {
