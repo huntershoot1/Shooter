@@ -302,7 +302,7 @@
           <div class="sectionTitle">WEAPON ATTRIBUTES <span>LIVE STATS</span></div><div id="weaponDetail" class="weaponDetail"></div>
         </section>
         <section class="invSection"><div class="sectionTitle">BACKPACK <span id="bagCount">0 / 9</span></div>
-          <div class="bagHelp">AUTO weapons fire while holding SPACE. SEMI-AUTO weapons fire once per tap. Fuse two matching weapons or matching gear pieces (same type) to upgrade Tier; both materials are consumed.</div><div id="bagList" class="bagList"></div>
+          <div class="bagHelp">AUTO weapons fire while holding SPACE. SEMI-AUTO weapons fire once per tap. Fuse matching items: +1 to +10, then advance rarity and restart at +1. Transcendent stays Tier 10; further fusions keep increasing its power. Both materials are consumed.</div><div id="bagList" class="bagList"></div>
         </section>
       </div>
     </div>
@@ -417,13 +417,14 @@ for(const [x,y] of interiorCover){
     coverTiles[y][x]=true;
   }
 }
-// 5 Tiers: Normal (0 stats), Uncommon (1 stat), Rare (2 stats), Epic (3 stats), Legendary (4 stats)
+// Rarity progression: Normal → Uncommon → Rare → Epic → Legendary → Transcendent.
 const RARITIES = [
 { rank: 0, name: 'Normal', color: '#bdc3c7', statCount: 0, mult: 1.0 },
 { rank: 1, name: 'Uncommon', color: '#2ecc71', statCount: 1, mult: 1.15 },
 { rank: 2, name: 'Rare', color: '#3498db', statCount: 2, mult: 1.35 },
 { rank: 3, name: 'Epic', color: '#bb8fce', statCount: 3, mult: 1.65 },
-{ rank: 4, name: 'Legendary', color: '#f5b041', statCount: 4, mult: 2.0 }
+{ rank: 4, name: 'Legendary', color: '#f5b041', statCount: 4, mult: 2.0 },
+{ rank: 5, name: 'Transcendent', color: '#ff4df0', statCount: 4, mult: 2.4 }
 ];
 // Individual weapon models and independent equipment tiers.
 const WEAPON_VARIANTS = {
@@ -464,7 +465,7 @@ if (roll < 8 + bonus * 0.25) return 3;
 if (roll < 35 + bonus) return 2;
 return 1;
 }
-function tierMultiplier(tier) { return [1, 1.18, 1.4][Math.max(0,Math.min(2,(tier || 1)-1))]; }
+function tierMultiplier(tier) { return Math.pow(1.18, Math.max(0, Math.min(9, (tier || 1) - 1))); }
 // 5 Weapon Definitions with Separate Ammo Types
 const WEAPON_DEFS = [
 {
@@ -972,10 +973,20 @@ function fuseWeaponFromBag(index) {
   const partner = player.inventory[partnerIndex];
   const bestTier = Math.max(material.roll.tier || 1, partner.roll.tier || 1);
   const bestRank = Math.max(material.roll.rarity.rank || 0, partner.roll.rarity.rank || 0);
-  // Normally gain one tier. At the tier cap, fusion upgrades rarity instead.
-  const resultTier = bestTier < 10 ? bestTier + 1 : 10;
-  const resultRank = bestTier >= 10 ? Math.min(RARITIES.length - 1, bestRank + 1) : bestRank;
+  // +1 through +10, then advance rarity and restart at +1. Transcendent stays at +10 and can keep stacking power.
+  const isTranscendent = bestRank >= 5 && bestTier >= 10;
+  const resultTier = bestTier < 10 ? bestTier + 1 : (isTranscendent ? 10 : 1);
+  const resultRank = bestTier >= 10 ? Math.min(5, bestRank + 1) : bestRank;
   const fusedRoll = generateWeaponRoll(material.wIdx, day, resultRank, resultTier);
+  const transcendenceLevel = isTranscendent ? Math.max(material.roll.transcendenceLevel || 0, partner.roll.transcendenceLevel || 0) + 1 : 0;
+  if (isTranscendent) {
+    const sourceStats = material.roll.stats || {}, partnerStats = partner.roll.stats || {};
+    for (const key of ['fireRatePct','maxMag','maxHp','atk','def']) fusedRoll.stats[key] = Math.round(Math.max(sourceStats[key] || 0, partnerStats[key] || 0) * 1.2);
+    fusedRoll.variantStats.dmgMult = Math.max(material.roll.variantStats.dmgMult || 1, partner.roll.variantStats.dmgMult || 1) * 1.12;
+    fusedRoll.variantStats.aimDmgMult = Math.max(material.roll.variantStats.aimDmgMult || 1, partner.roll.variantStats.aimDmgMult || 1) * 1.12;
+    fusedRoll.transcendenceLevel = transcendenceLevel;
+    fusedRoll.displayName = '[TIER 10] [TRANSCENDENT +' + transcendenceLevel + '] ' + fusedRoll.variantName;
+  }
   // Remove both ingredients from highest index first, then store the new weapon.
   const removeAt = [index, partnerIndex].sort((a,b)=>b-a);
   removeAt.forEach(i => player.inventory.splice(i, 1));
@@ -984,7 +995,7 @@ function fuseWeaponFromBag(index) {
     name:fusedRoll.displayName, rarity:fusedRoll.rarity,
     color:fusedRoll.rarity.color, stats:fusedRoll.stats
   });
-  floatingTexts.push({text:'WEAPON FUSED! TIER '+resultTier, x:SCREEN_W/2, y:SCREEN_H/2-38, alpha:1, color:'#ffe08a'});
+  floatingTexts.push({text:isTranscendent?'TRANSCENDENT POWER +' + transcendenceLevel:'WEAPON FUSED! TIER '+resultTier, x:SCREEN_W/2, y:SCREEN_H/2-38, alpha:1, color:isTranscendent?'#ff4df0':'#ffe08a'});
   updateUI();
   renderInventoryUI();
 }
@@ -997,18 +1008,21 @@ function fuseGearFromBag(index) {
   const partner=player.inventory[partnerIndex];
   const bestTier=Math.max(material.tier||1,partner.tier||1);
   const bestRank=Math.max(material.rarity.rank||0,partner.rarity.rank||0);
-  const resultTier=bestTier<10?bestTier+1:10;
-  const resultRank=bestTier>=10?Math.min(RARITIES.length-1,bestRank+1):bestRank;
-  const rarity=RARITIES[resultRank], tierMult=tierMultiplier(Math.min(3,resultTier));
+  const isTranscendent=bestRank>=5&&bestTier>=10;
+  const resultTier=bestTier<10?bestTier+1:(isTranscendent?10:1);
+  const resultRank=bestTier>=10?Math.min(5,bestRank+1):bestRank;
+  const rarity=RARITIES[resultRank], tierMult=tierMultiplier(resultTier);
+  const transcendenceLevel=isTranscendent?Math.max(material.transcendenceLevel||0,partner.transcendenceLevel||0)+1:0;
   const stats={};
   for(const key of ['fireRatePct','maxMag','maxHp','atk','def']) stats[key]=Math.round(Math.max(material.stats[key]||0,partner.stats[key]||0)*1.2);
   const baseArmor=material.armorProfile;
   if(baseArmor&&material.slot==='armor') stats.def+=Math.round(3*tierMult);
-  const fused={...material,id:Date.now()+Math.random(),tier:resultTier,rarity,color:rarity.color,stats,
-    name:'[TIER '+resultTier+'] ['+rarity.name+'] '+material.gearId.split(':').slice(1).join(':')};
+  if(isTranscendent) for(const key of ['fireRatePct','maxMag','maxHp','atk','def']) stats[key]=Math.round(Math.max(material.stats[key]||0,partner.stats[key]||0)*1.2);
+  const fused={...material,id:Date.now()+Math.random(),tier:resultTier,rarity,color:rarity.color,stats,transcendenceLevel,
+    name:'[TIER '+resultTier+'] ['+rarity.name+(isTranscendent?' +'+transcendenceLevel:'')+'] '+material.gearId.split(':').slice(1).join(':')};
   [index,partnerIndex].sort((a,b)=>b-a).forEach(i=>player.inventory.splice(i,1));
   player.inventory.push(fused);
-  floatingTexts.push({text:'ARMOR / GEAR FUSED! TIER '+resultTier,x:SCREEN_W/2,y:SCREEN_H/2-38,alpha:1,color:'#ffe08a'});
+  floatingTexts.push({text:isTranscendent?'TRANSCENDENT GEAR +' + transcendenceLevel:'ARMOR / GEAR FUSED! TIER '+resultTier,x:SCREEN_W/2,y:SCREEN_H/2-38,alpha:1,color:isTranscendent?'#ff4df0':'#ffe08a'});
   updateUI();renderInventoryUI();
 }
 function getDropPosition() {
@@ -1075,7 +1089,7 @@ else bagListEl.innerHTML = player.inventory.map((g,idx) => {
  const isWeapon = g.type === 'weapon';
  const itemColor = isWeapon ? g.roll.rarity.color : g.color;
  const rarityName = isWeapon ? g.roll.rarity.name : g.rarity.name;
- const tierLabel = 'TIER ' + (isWeapon ? (g.roll.tier || 1) : (g.tier || 1));
+ const tierLabel = 'TIER ' + (isWeapon ? (g.roll.tier || 1) : (g.tier || 1)) + ((isWeapon ? g.roll.transcendenceLevel : g.transcendenceLevel) ? ' · X+'+(isWeapon ? g.roll.transcendenceLevel : g.transcendenceLevel) : '');
  const itemName = isWeapon ? g.roll.displayName : g.name;
  const itemStats = isWeapon ? formatBonusStats(g.roll.stats) : formatBonusStats(g.stats);
  const hasMatch = isWeapon ? player.inventory.some((other,j)=>j!==idx && other.type==='weapon' && other.wIdx===g.wIdx) : player.inventory.some((other,j)=>j!==idx && other.type!=='weapon' && other.slot===g.slot && other.gearId===g.gearId);
