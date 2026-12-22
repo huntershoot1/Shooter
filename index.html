@@ -1446,7 +1446,7 @@ if (enemy.aimTimer > 0) {
   if (enemy.aimTimer === 0) {
     enemy.attackFlash = 10;
     enemy.cooldown = Math.max(55, 92 - day * 2);
-    if (!player.isCrouching) {
+    if (!player.isCrouching || (Math.abs(moveX) < 0.0001 && Math.abs(moveY) < 0.0001)) {
       const reduction = stats.defensePct / 100;
       const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
       player.hp = Math.max(0, player.hp - actualDmg);
@@ -1461,7 +1461,7 @@ if (enemy.aimTimer > 0) {
         aimBadgeEl.style.opacity = '0';
       }
     } else {
-      floatingTexts.push({ text: 'CROUCHED! NO DAMAGE', x: SCREEN_W / 2, y: SCREEN_H / 2 - 45, alpha: 1, color: '#66e6ff' });
+      floatingTexts.push({ text: 'MOVING CROUCH! NO DAMAGE', x: SCREEN_W / 2, y: SCREEN_H / 2 - 45, alpha: 1, color: '#66e6ff' });
     }
   }
 } else {
