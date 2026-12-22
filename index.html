@@ -273,7 +273,7 @@
     .onlineModal{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.86);align-items:center;justify-content:center;padding:16px;font-family:Arial,sans-serif;color:#eee}
     .onlinePanel{width:min(560px,95vw);max-height:85vh;overflow:auto;background:#101914;border:1px solid #00ff88;box-shadow:0 0 30px #00ff8840;padding:22px;border-radius:8px}
     .onlinePanel h2{color:#00ff88;margin:0 0 8px;letter-spacing:2px}.onlinePanel input{background:#080d0a;border:1px solid #527562;color:#fff;padding:10px;width:min(240px,90%);margin:8px 8px 8px 0}
-    .rankRow{display:grid;grid-template-columns:38px 1fr 70px 90px;gap:8px;padding:10px 6px;border-bottom:1px solid #26392e;font-size:13px}.rankHead{color:#8ca997;font-weight:bold}.rankNum{color:#00ff88;font-weight:bold}.onlineNote{font-size:11px;color:#8da596;line-height:1.5;margin-top:12px}
+    .rankRow{display:grid;grid-template-columns:38px 1fr 70px 90px;gap:8px;padding:10px 6px;border-bottom:1px solid #26392e;font-size:13px}.rankHead{color:#8ca997;font-weight:bold}.rankNum{color:#00ff88;font-weight:bold}.onlineNote{font-size:11px;color:#8da596;line-height:1.5;margin-top:12px}#mpHud{display:none;position:fixed;right:12px;top:58px;z-index:60;width:250px;background:rgba(5,14,20,.94);border:2px solid #4bdcff;color:#e9faff;font:12px monospace;padding:10px}#mpPlayers{max-height:90px;overflow:auto;margin:5px 0}#mpChatLog{height:150px;overflow:auto;background:#071017;border:1px solid #29414e;padding:6px;margin:7px 0;white-space:pre-wrap;overflow-wrap:anywhere}#mpChatInput{box-sizing:border-box;width:100%;background:#0b1720;color:#fff;border:1px solid #547181;padding:8px}#mpHud button{background:#153344;color:#9ff2ff;border:1px solid #4bdcff;padding:6px 9px}#mpHud .mpTop{display:flex;justify-content:space-between}
     @media(max-width:600px){.onlineBar{top:auto;bottom:8px;right:8px}.onlineBar span{display:none}.rankRow{grid-template-columns:28px 1fr 55px 65px;font-size:11px}}
   </style>
 </head>
@@ -340,12 +340,12 @@
     <p class="modeSub">SELECT YOUR GAME MODE</p>
     <div class="modeChoices">
       <button class="modeChoice" onclick="selectGameMode('survival')">▶ SURVIVAL MODE<small>DAY-based endless survival.<br>Continue your saved run or start a new run.</small></button>
-      <button class="modeChoice multi" onclick="showMultiplayerNotice()">⚔ MULTIPLAYER MODE<small>Fight other players online.<br>Online multiplayer is currently in development.</small></button>
+      <button class="modeChoice multi" onclick="selectGameMode('multiplayer')">⚔ MULTIPLAYER MODE<small>See other players in the shared arena.<br>Move around and chat in real time.</small></button>
     </div>
     <p id="modeStatus" aria-live="polite"></p>
   </div>
 </div>
-<div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
+<div id="mpHud"><div class="mpTop"><b>ONLINE ARENA · <span id="mpCount">1</span> PLAYERS</b><button onclick="leaveMultiplayer()">EXIT</button></div><div id="mpPlayers">Connecting...</div><div id="mpChatLog" aria-live="polite"></div><form id="mpChatForm"><input id="mpChatInput" maxlength="180" autocomplete="off" placeholder="Type a message and press Enter..."><button type="submit" style="width:100%;margin-top:5px">SEND MESSAGE</button></form></div><div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
 <div id="authModal" class="onlineModal" style="display:flex"><div class="onlinePanel"><h2 id="authTitle">SURVIVOR ACCOUNT</h2><p id="authDescription">Log in to continue your survival run.</p><label for="authNickname">NICKNAME</label><br><input id="authNickname" maxlength="20" autocomplete="username" placeholder="Your nickname"><br><label for="authPassword">PASSWORD</label><br><input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div id="authNameWrap" style="display:none"><label for="authConfirmPassword">CONFIRM PASSWORD</label><br><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Enter password again"><br></div><br><button id="authSubmit" onclick="submitAuth()">LOG IN</button> <button onclick="toggleAuthMode()" id="authSwitch">CREATE ACCOUNT</button><p id="authStatus" class="onlineNote" aria-live="polite"></p><p class="onlineNote">Your password is managed securely by Supabase Auth.</p></div></div>
 <div id="leaderboardModal" class="onlineModal"><div class="onlinePanel"><h2>GLOBAL SURVIVOR RANKING</h2><p>Players who survive to a higher Day are ranked higher.</p><div class="rankRow rankHead"><span>#</span><span>PLAYER</span><span>DAY</span><span>SCORE</span></div><div id="rankRows">Loading leaderboard...</div><p id="rankStatus" class="onlineNote"></p><button onclick="loadLeaderboard()">REFRESH</button> <button onclick="closeLeaderboard()">CLOSE</button><p class="onlineNote">Guest scores are submitted from the browser, so this casual leaderboard cannot fully prevent fraudulent score submissions.</p></div></div>
 <div id="controls">[WASD] Move | [SHIFT] Sprint | [Q] Dash forward (2.2s cooldown) | [C] Toggle Crouch | [&larr; / &rarr;] Turn | [E] ADS Aim | [Hold Space] AUTO / [Tap Space] SEMI | [R] Reload | [I] Inventory</div>
@@ -605,6 +605,7 @@ let saveFrameCounter = 0;
 const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let authMode = 'login';
 let currentAuthUser = null;
+let multiplayerChannel=null,multiplayerMode=false,multiplayerActive=false,multiplayerPeers={},multiplayerFrame=0,multiplayerLastState=0;
 function getNickname(){ return guestNickname || 'Guest'; }
 function updateGuestLabel(){ const el=document.getElementById('guestLabel'); if(el) el.textContent=currentAuthUser ? getNickname().toUpperCase() : 'NOT SIGNED IN'; }
 function openAuth(){ document.getElementById('authModal').style.display='flex'; }
@@ -666,15 +667,13 @@ function applyAuthUser(user){
  document.getElementById('accountButton').textContent='ACCOUNT';document.getElementById('signOutButton').style.display='inline-block';
  if(!alreadySignedIn) document.getElementById('modeModal').style.display='flex';
 }
-function selectGameMode(mode){
- if(mode!=='survival') return;
- document.getElementById('modeModal').style.display='none';
- document.getElementById('modeStatus').textContent='';
- restoreSavedRun();
-}
-function showMultiplayerNotice(){
- document.getElementById('modeStatus').textContent='MULTIPLAYER is not connected yet. Your Survival game and saved progress are unchanged.';
-}
+function selectGameMode(mode){document.getElementById('modeModal').style.display='none';document.getElementById('modeStatus').textContent='';if(mode==='survival'){leaveMultiplayer();restoreSavedRun();return;}if(mode==='multiplayer'){multiplayerMode=true;startMultiplayer();}}
+function addMpChatLine(name,message){const log=document.getElementById('mpChatLog');if(!log)return;const line=document.createElement('div'),who=document.createElement('b'),msg=document.createElement('span');who.textContent=(name||'Player')+': ';msg.textContent=String(message||'').slice(0,180);line.append(who,msg);log.appendChild(line);while(log.children.length>60)log.removeChild(log.firstChild);log.scrollTop=log.scrollHeight;}
+function refreshMpPlayers(){const peers=Object.values(multiplayerPeers);document.getElementById('mpCount').textContent=peers.length+1;document.getElementById('mpPlayers').textContent='YOU · '+getNickname()+'\\n'+peers.map(p=>'● '+(p.nickname||'Player')).join('\\n');}
+async function startMultiplayer(){if(!currentAuthUser){document.getElementById('modeModal').style.display='flex';document.getElementById('modeStatus').textContent='Log in to enter the online arena.';openAuth();return;}document.getElementById('mpHud').style.display='block';multiplayerActive=true;multiplayerPeers={};refreshMpPlayers();if(multiplayerChannel){await authClient.removeChannel(multiplayerChannel);multiplayerChannel=null;}const channel=authClient.channel('pixel-strike-shared-arena-v1',{config:{broadcast:{self:false}}});multiplayerChannel=channel;channel.on('broadcast',{event:'player_state'},({payload})=>{if(!payload||payload.id===currentAuthUser.id)return;multiplayerPeers[payload.id]={...payload,receivedAt:Date.now()};refreshMpPlayers();});channel.on('broadcast',{event:'chat'},({payload})=>{if(payload&&payload.id!==currentAuthUser.id)addMpChatLine(payload.nickname,payload.message);});channel.on('presence',{event:'sync'},()=>{const state=channel.presenceState(),online={};Object.values(state).flat().forEach(p=>{if(p.id&&p.id!==currentAuthUser.id)online[p.id]=p;});Object.keys(multiplayerPeers).forEach(id=>{if(!online[id])delete multiplayerPeers[id];});refreshMpPlayers();});channel.subscribe(async status=>{if(status==='SUBSCRIBED'){await channel.track({id:currentAuthUser.id,nickname:getNickname()});addMpChatLine('SYSTEM','Connected to shared arena.');}});}
+async function leaveMultiplayer(){multiplayerActive=false;multiplayerMode=false;multiplayerPeers={};const hud=document.getElementById('mpHud');if(hud)hud.style.display='none';if(multiplayerChannel){try{await multiplayerChannel.untrack();await authClient.removeChannel(multiplayerChannel);}catch(e){console.warn('Multiplayer disconnect:',e);}multiplayerChannel=null;}}
+document.getElementById('mpChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('mpChatInput'),message=input.value.trim();if(!message||!multiplayerChannel||!multiplayerActive)return;input.value='';addMpChatLine(getNickname(),message);await multiplayerChannel.send({type:'broadcast',event:'chat',payload:{id:currentAuthUser.id,nickname:getNickname(),message:message.slice(0,180)}});});
+function broadcastMultiplayerState(){if(!multiplayerActive||!multiplayerChannel||!player||!currentAuthUser)return;const now=Date.now();if(now-multiplayerLastState<100)return;multiplayerLastState=now;multiplayerChannel.send({type:'broadcast',event:'player_state',payload:{id:currentAuthUser.id,nickname:getNickname(),x:player.x,y:player.y,angle:player.angle,crouching:!!player.isCrouching}});const cutoff=now-5000;Object.keys(multiplayerPeers).forEach(id=>{if(multiplayerPeers[id].receivedAt<cutoff)delete multiplayerPeers[id];});refreshMpPlayers();}
 async function signOutUser(){
  saveRunProgress();
  const result=await authClient.auth.signOut({scope:'local'});
@@ -1523,6 +1522,7 @@ if (muzzleFlash > 0) muzzleFlash--;
 if (damageFlash > 0) damageFlash--;
 if (healFlash > 0) healFlash--;
 }
+function draw3DRemotePlayer(screenX,dist,peer){const size=Math.max(12,Math.min(95,(SCREEN_H/dist)*0.72)),baseY=SCREEN_H/2-crouchCameraOffset+(SCREEN_H/dist)*0.48,x=Math.round(screenX),top=Math.round(baseY-size);ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(x-size*.34,baseY-3,size*.68,5);ctx.fillStyle='#173d55';ctx.fillRect(x-size*.22,top+size*.38,size*.44,size*.48);ctx.fillStyle='#35e8ff';ctx.fillRect(x-size*.18,top+size*.08,size*.36,size*.3);ctx.fillStyle='#d9fbff';ctx.fillRect(x-size*.1,top+size*.17,size*.07,size*.06);ctx.fillRect(x+size*.03,top+size*.17,size*.07,size*.06);ctx.fillStyle='#8cf4ff';ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillText(String(peer.nickname||'PLAYER').slice(0,16),x,top-5);}
 function draw3DItem(screenX, dist, item, zoomScale) {
 const size = (SCREEN_H / dist) * 0.28 * zoomScale;
 const hover = Math.sin(animTime * 1.2 + item.phase) * (size * 0.15);
@@ -1922,6 +1922,7 @@ if (e.alive) renderList.push({ kind: 'enemy', obj: e, dist: Math.hypot(e.x - pla
 for (const it of items) {
 if (it.active) renderList.push({ kind: 'item', obj: it, dist: Math.hypot(it.x - player.x, it.y - player.y) });
 }
+if(multiplayerActive){for(const peer of Object.values(multiplayerPeers)){if(Number.isFinite(peer.x)&&Number.isFinite(peer.y))renderList.push({kind:'remote',obj:peer,dist:Math.hypot(peer.x-player.x,peer.y-player.y)});}}
 renderList.sort((a, b) => b.dist - a.dist);
 for (const entry of renderList) {
 const target = entry.obj;
@@ -1934,11 +1935,7 @@ if (Math.abs(angle) < currentFov / 1.4) {
 const screenX = (0.5 * (angle / (currentFov / 2)) + 0.5) * SCREEN_W;
 const rayIndex = Math.floor(screenX / 2);
 if (rayIndex >= 0 && rayIndex < NUM_RAYS && entry.dist < zBuffer[rayIndex]) {
-if (entry.kind === 'enemy') {
-draw3DEnemy(screenX, entry.dist, target, zoomScale);
-} else {
-draw3DItem(screenX, entry.dist, target, zoomScale);
-}
+if (entry.kind === 'enemy') {draw3DEnemy(screenX, entry.dist, target, zoomScale);} else if(entry.kind==='remote'){draw3DRemotePlayer(screenX,entry.dist,target);} else {draw3DItem(screenX, entry.dist, target, zoomScale);}
 }
 }
 }
@@ -2010,6 +2007,7 @@ for (const it of items) {
     ctx.fillRect(ix - 1.5, iy - 1.5, 3, 3);
   }
 }
+if(multiplayerActive){ctx.fillStyle='#35e8ff';for(const peer of Object.values(multiplayerPeers)){const dx=peer.x-player.x,dy=peer.y-player.y,rx=dx*Math.cos(-player.angle)-dy*Math.sin(-player.angle),ry=dx*Math.sin(-player.angle)+dy*Math.cos(-player.angle),px=miniOffsetX+miniW/2+rx*miniScale,py=miniOffsetY+miniH/2+ry*miniScale;if(px>=miniOffsetX&&px<=miniOffsetX+miniW&&py>=miniOffsetY&&py<=miniOffsetY+miniH)ctx.fillRect(px-2,py-2,5,5);}}
 ctx.fillStyle = '#ff4444';
 for (const e of enemies) {
   if (!e.alive) continue;
@@ -2205,6 +2203,7 @@ function gameLoop() {
   try {
     update();
     if (++saveFrameCounter >= 120) { saveFrameCounter = 0; saveRunProgress(); }
+    if(multiplayerActive && ++multiplayerFrame%6===0) broadcastMultiplayerState();
     render();
     requestAnimationFrame(gameLoop);
   } catch(error) {
