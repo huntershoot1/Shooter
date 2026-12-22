@@ -568,6 +568,7 @@ id:'shotgun',name:'Shotgun',ammoName:'12 Gauge Shells',dropAmount:12,dmgMult:2.0
 }
 ];
 let player, enemies, items, score, day, campMode, invOpen, gunRecoil, fireCooldown, muzzleFlash, animTime, damageFlash, healFlash, floatingTexts, hitIndicators, gameOver;
+let crouchCameraOffset = 0;
 let currentFov = BASE_FOV;
 let aimProgress = 0;
 const keys = {};
@@ -915,6 +916,7 @@ gunRecoil = 0;
 fireCooldown = 0;
 muzzleFlash = 0;
 animTime = 0;
+crouchCameraOffset = 0;
 damageFlash = 0;
 healFlash = 0;
 floatingTexts = [];
@@ -1327,6 +1329,7 @@ let moveY = 0;
 const moveMult = (player.isAiming ? 0.4 : 1.0) * wDef.moveMult;
 const rotMult = player.isAiming ? (wDef.id === 'sniper' ? 0.14 : 0.22) : 1.0;
 if (player.crouchTimer > 0) player.crouchTimer--;
+crouchCameraOffset += ((player.crouchTimer > 0 ? 34 : 0) - crouchCameraOffset) * 0.28;
 if (player.crouchCooldown > 0) player.crouchCooldown--;
 const sprintMult = keys['ShiftLeft'] || keys['ShiftRight'] ? 1.65 : 1;
 const curSpeed = player.speed * moveMult * sprintMult * (1 + stats.movePct / 100);
@@ -1490,7 +1493,7 @@ if (healFlash > 0) healFlash--;
 function draw3DItem(screenX, dist, item, zoomScale) {
 const size = (SCREEN_H / dist) * 0.28 * zoomScale;
 const hover = Math.sin(animTime * 1.2 + item.phase) * (size * 0.15);
-const baseY = SCREEN_H / 2 + (SCREEN_H / dist) * 0.45 * zoomScale;
+const baseY = SCREEN_H / 2 - crouchCameraOffset + (SCREEN_H / dist) * 0.45 * zoomScale;
 const boxY = baseY - size * 1.15 + hover;
 const boxX = screenX - size / 2;
 const shade = Math.max(0.3, Math.min(1, 1.15 - dist * 0.06));
@@ -1579,7 +1582,7 @@ ctx.fillText('\u2605', screenX, boxY + size * 0.58);
 function draw3DEnemy(screenX, dist, enemy, zoomScale) {
 const type=enemy.type||'raider', scale=type==='brute'?1.18:type==='runner'?.9:1;
 const h=(SCREEN_H/dist)*.82*zoomScale*scale,w=h*(type==='brute'?.62:.52);
-const bob=Math.sin(animTime*1.8+enemy.phase)*h*.018,baseY=SCREEN_H/2+(SCREEN_H/dist)*.45*zoomScale,topY=baseY-h+bob;
+const bob=Math.sin(animTime*1.8+enemy.phase)*h*.018,baseY=SCREEN_H/2-crouchCameraOffset+(SCREEN_H/dist)*.45*zoomScale,topY=baseY-h+bob;
 const shade=Math.max(.3,Math.min(1,1.12-dist*.055)),hit=enemy.hitFlash>0;
 const col=hex=>{if(hit)return '#f2eee0';const n=parseInt(hex.slice(1),16),r=Math.floor(((n>>16)&255)*shade),g=Math.floor(((n>>8)&255)*shade),b=Math.floor((n&255)*shade);return 'rgb('+r+','+g+','+b+')';};
 const px=Math.max(1,Math.round(w*.055));
@@ -1762,7 +1765,7 @@ ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
 ctx.fillStyle='#252b2d';
 ctx.fillRect(0,SCREEN_H/2,SCREEN_W,SCREEN_H/2);
 ctx.save();
-const horizon=SCREEN_H/2;
+const horizon=SCREEN_H/2-crouchCameraOffset;
 const focal=SCREEN_W/(2*Math.tan(currentFov/2));
 const tileSize=1;
 for(let sy=horizon+2;sy<SCREEN_H;sy+=3){
@@ -1820,7 +1823,7 @@ const shade = Math.max(30, 220 - correctedDist * 11);
 const isBuilding = buildingTiles[hitCellY] && buildingTiles[hitCellY][hitCellX];
 const isCover = coverTiles[hitCellY] && coverTiles[hitCellY][hitCellX];
 const renderedWallHeight = wallHeight;
-const wallTop = (SCREEN_H - wallHeight) / 2;
+const wallTop = horizon - wallHeight / 2;
 ctx.fillStyle = isCover ? 'rgb(' + Math.floor(shade*.48) + ',' + Math.floor(shade*.31) + ',' + Math.floor(shade*.18) + ')' : isBuilding
   ? 'rgb(' + Math.floor(shade*.43) + ',' + Math.floor(shade*.39) + ',' + Math.floor(shade*.32) + ')'
   : 'rgb(' + Math.floor(shade*.31) + ',' + Math.floor(shade*.35) + ',' + Math.floor(shade*.37) + ')';
