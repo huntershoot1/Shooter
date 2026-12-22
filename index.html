@@ -272,6 +272,7 @@
   <div id="ui">
     <div>DAY <span id="dayText">1</span> | HP: <span id="hpText">100</span> / <span id="maxHpText">100</span></div>
     <div id="hpBarWrap"><div id="hpBar"></div></div>
+    <div id="mobilityText" style="font-size:11px;color:#9ee7ff;letter-spacing:.5px;">SPRINT [SHIFT] · DASH [Q] READY</div>
     <div>Score: <span id="score">0</span> | Enemies Left: <span id="enemyCount">0</span></div>
     <div id="aimBadge">ADS Aim (<span id="aimDmgText">DMG 50</span>)</div>
   </div>
@@ -324,7 +325,7 @@
 <div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
 <div id="authModal" class="onlineModal" style="display:flex"><div class="onlinePanel"><h2 id="authTitle">SURVIVOR ACCOUNT</h2><p id="authDescription">Log in to continue your survival run.</p><label for="authNickname">NICKNAME</label><br><input id="authNickname" maxlength="20" autocomplete="username" placeholder="Your nickname"><br><label for="authPassword">PASSWORD</label><br><input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div id="authNameWrap" style="display:none"><label for="authConfirmPassword">CONFIRM PASSWORD</label><br><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Enter password again"><br></div><br><button id="authSubmit" onclick="submitAuth()">LOG IN</button> <button onclick="toggleAuthMode()" id="authSwitch">CREATE ACCOUNT</button><p id="authStatus" class="onlineNote" aria-live="polite"></p><p class="onlineNote">Your password is managed securely by Supabase Auth.</p></div></div>
 <div id="leaderboardModal" class="onlineModal"><div class="onlinePanel"><h2>GLOBAL SURVIVOR RANKING</h2><p>Players who survive to a higher Day are ranked higher.</p><div class="rankRow rankHead"><span>#</span><span>PLAYER</span><span>DAY</span><span>SCORE</span></div><div id="rankRows">Loading leaderboard...</div><p id="rankStatus" class="onlineNote"></p><button onclick="loadLeaderboard()">REFRESH</button> <button onclick="closeLeaderboard()">CLOSE</button><p class="onlineNote">Guest scores are submitted from the browser, so this casual leaderboard cannot fully prevent fraudulent score submissions.</p></div></div>
-<div id="controls">[WASD] Move | [&larr; / &rarr;] Turn | [E] ADS Aim | [Hold Space] AUTO / [Tap Space] SEMI | [R] Reload | [I] Inventory</div>
+<div id="controls">[WASD] Move | [SHIFT] Sprint | [Q] Dash (2.2s cooldown) | [&larr; / &rarr;] Turn | [E] ADS Aim | [Hold Space] AUTO / [Tap Space] SEMI | [R] Reload | [I] Inventory</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -344,6 +345,7 @@ const scoreEl = document.getElementById('score');
 const hpTextEl = document.getElementById('hpText');
 const maxHpTextEl = document.getElementById('maxHpText');
 const hpBarEl = document.getElementById('hpBar');
+const mobilityTextEl = document.getElementById('mobilityText');
 const dayTextEl = document.getElementById('dayText');
 const aimBadgeEl = document.getElementById('aimBadge');
 const aimDmgTextEl = document.getElementById('aimDmgText');
@@ -886,6 +888,10 @@ y: 17.5,
 angle: 0,
 speed: 0.030,
 rotSpeed: 0.028,
+dashTimer: 0,
+dashCooldown: 0,
+dashX: 0,
+dashY: 0,
 hp: 100,
 isAiming: false,
 curWeaponIdx: 0,
@@ -1117,6 +1123,20 @@ function startNextDay() {
   startDay(day);
 }
 
+function startDash() {
+  if (gameOver || invOpen || campMode || !player || player.dashCooldown > 0 || player.dashTimer > 0) return;
+  let dx = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+  let dy = (keys['KeyS'] ? 1 : 0) - (keys['KeyW'] ? 1 : 0);
+  if (keys['ArrowUp']) dy -= 1;
+  if (keys['ArrowDown']) dy += 1;
+  if (dx === 0 && dy === 0) { dx = Math.cos(player.angle); dy = Math.sin(player.angle); }
+  const length = Math.hypot(dx, dy) || 1;
+  player.dashX = dx / length;
+  player.dashY = dy / length;
+  player.dashTimer = 9;
+  player.dashCooldown = 132;
+}
+
 window.addEventListener('keydown', e => {
 if ((e.code === 'Enter' || e.code === 'Space') && e.target?.classList?.contains('campBtn')) {
   e.preventDefault();
@@ -1124,6 +1144,7 @@ if ((e.code === 'Enter' || e.code === 'Space') && e.target?.classList?.contains(
   return;
 }
 if (!keys[e.code]) {
+if (e.code === 'KeyQ') startDash();
 if (e.code === 'KeyI' && !gameOver) {
 toggleInventory();
 return;
@@ -1304,7 +1325,8 @@ let moveX = 0;
 let moveY = 0;
 const moveMult = (player.isAiming ? 0.4 : 1.0) * wDef.moveMult;
 const rotMult = player.isAiming ? (wDef.id === 'sniper' ? 0.14 : 0.22) : 1.0;
-const curSpeed = player.speed * moveMult * (1 + stats.movePct / 100);
+const sprintMult = keys['ShiftLeft'] || keys['ShiftRight'] ? 1.65 : 1;
+const curSpeed = player.speed * moveMult * sprintMult * (1 + stats.movePct / 100);
 const curRotSpeed = player.rotSpeed * rotMult;
 if (keys['KeyW'] || keys['ArrowUp']) {
 moveX += Math.cos(player.angle) * curSpeed;
@@ -1324,12 +1346,23 @@ moveY += Math.cos(player.angle) * curSpeed;
 }
 if (keys['ArrowLeft']) player.angle -= curRotSpeed;
 if (keys['ArrowRight']) player.angle += curRotSpeed;
+if (player.dashCooldown > 0) player.dashCooldown--;
+if (player.dashTimer > 0) {
+moveX = player.dashX * 0.18;
+moveY = player.dashY * 0.18;
+player.dashTimer--;
+}
 const margin = 0.2;
 if (map[Math.floor(player.y)][Math.floor(player.x + moveX + Math.sign(moveX) * margin)] === 0) {
 player.x += moveX;
 }
 if (map[Math.floor(player.y + moveY + Math.sign(moveY) * margin)][Math.floor(player.x)] === 0) {
 player.y += moveY;
+}
+if (mobilityTextEl) {
+const dashLabel = player.dashCooldown <= 0 ? 'READY' : (player.dashCooldown / 60).toFixed(1) + 's';
+mobilityTextEl.textContent = 'SPRINT [SHIFT] ' + (keys['ShiftLeft'] || keys['ShiftRight'] ? 'ACTIVE' : '') + ' · DASH [Q] ' + dashLabel;
+mobilityTextEl.style.color = player.dashCooldown <= 0 ? '#9ee7ff' : '#ffc66d';
 }
 for (const item of items) {
 if (!item.active) continue;
