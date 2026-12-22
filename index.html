@@ -1449,7 +1449,7 @@ if (enemy.aimTimer > 0) {
   if (enemy.aimTimer === 0) {
     enemy.attackFlash = 10;
     enemy.cooldown = Math.max(55, 92 - day * 2);
-    if (player.crouchDodgeTimer <= 0) {
+    if (!(player.crouchDodgeTimer > 0)) {
       const reduction = stats.defensePct / 100;
       const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
       player.hp = Math.max(0, player.hp - actualDmg);
@@ -2154,7 +2154,7 @@ function restoreSavedRun(){
   if(snapshot)removeSavedRun();initGame();return false;
  }
  try{
-  player=snapshot.player;enemies=snapshot.enemies;items=snapshot.items;
+  player=snapshot.player;player.crouchDodgeTimer=Number(player.crouchDodgeTimer)||0;player.isCrouching=!!player.isCrouching;enemies=snapshot.enemies;items=snapshot.items;
   score=Number(snapshot.score)||0;day=Math.max(1,Number(snapshot.day)||1);kills=Math.max(0,Number(snapshot.kills)||0);
   campMode=!!snapshot.campMode;invOpen=false;gameOver=false;submittedRun=false;
   player.isAiming=false;floatingTexts=[];hitIndicators=[];gunRecoil=0;fireCooldown=0;muzzleFlash=0;damageFlash=0;healFlash=0;
