@@ -255,6 +255,18 @@
       #controls { font-size: 10px; margin-top: 5px; }
     }
 
+    #modeModal{display:none;position:fixed;inset:0;z-index:110;background:rgba(3,8,12,.94);align-items:center;justify-content:center;padding:18px;font-family:monospace;color:#eafaff}
+    #modeModal .modePanel{width:min(620px,94vw);padding:28px;background:linear-gradient(145deg,#101c25,#081017);border:2px solid #4bdcff;box-shadow:8px 8px 0 #020609;text-align:center}
+    #modeModal h1{margin:0 0 8px;color:#72e7ff;letter-spacing:3px;font-size:clamp(23px,5vw,34px)}
+    #modeModal .modeSub{color:#9bb4c1;font-size:13px;margin:0 0 24px}
+    #modeModal .modeChoices{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    #modeModal .modeChoice{min-height:150px;padding:18px 12px;border:2px solid #547181;background:#13232d;color:#fff;font: bold 17px monospace;cursor:pointer;text-align:left}
+    #modeModal .modeChoice:hover{border-color:#63e4ff;background:#1a3441;transform:translateY(-2px)}
+    #modeModal .modeChoice small{display:block;margin-top:12px;color:#a8c0ca;font:12px/1.5 monospace}
+    #modeModal .modeChoice.multi{border-color:#8c70b9;background:#211a30}
+    #modeModal .modeChoice.multi:hover{border-color:#c4a2ff;background:#302342}
+    #modeStatus{min-height:18px;margin:16px 0 0;color:#ffc979;font-size:12px;line-height:1.5}
+    @media(max-width:520px){#modeModal .modeChoices{grid-template-columns:1fr}#modeModal .modeChoice{min-height:110px}}
     .onlineBar{position:fixed;top:10px;right:12px;z-index:50;display:flex;gap:8px;align-items:center;font:12px Arial;color:#eafaf1}
     .onlineBar button,.onlinePanel button{background:#10251c;border:1px solid #00ff88;color:#00ff88;padding:8px 12px;cursor:pointer;font-weight:bold;border-radius:4px}
     .onlineBar button:hover,.onlinePanel button:hover{background:#17402c}
@@ -320,6 +332,17 @@
         <span><b>[N]</b> Start Next Day</span><span>&rarr; Deploy DAY <span id="nextDayNum">2</span></span>
       </div>
     </div>
+  </div>
+</div>
+<div id="modeModal">
+  <div class="modePanel">
+    <h1>PIXEL STRIKE</h1>
+    <p class="modeSub">SELECT YOUR GAME MODE</p>
+    <div class="modeChoices">
+      <button class="modeChoice" onclick="selectGameMode('survival')">▶ SURVIVAL MODE<small>DAY-based endless survival.<br>Continue your saved run or start a new run.</small></button>
+      <button class="modeChoice multi" onclick="showMultiplayerNotice()">⚔ MULTIPLAYER MODE<small>Fight other players online.<br>Online multiplayer is currently in development.</small></button>
+    </div>
+    <p id="modeStatus" aria-live="polite"></p>
   </div>
 </div>
 <div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
@@ -636,11 +659,21 @@ async function submitAuth(){
  finally{button.disabled=false;}
 }
 function applyAuthUser(user){
- if(currentAuthUser && currentAuthUser.id !== user.id) saveRunProgress();
+ const alreadySignedIn=currentAuthUser && currentAuthUser.id===user.id;
+ if(currentAuthUser && !alreadySignedIn) saveRunProgress();
  currentAuthUser=user;authReady=true;guestNickname=(user.user_metadata&&user.user_metadata.display_name)||((user.email||'SURVIVOR').split('@')[0]);
  updateGuestLabel();document.getElementById('authModal').style.display='none';
  document.getElementById('accountButton').textContent='ACCOUNT';document.getElementById('signOutButton').style.display='inline-block';
+ if(!alreadySignedIn) document.getElementById('modeModal').style.display='flex';
+}
+function selectGameMode(mode){
+ if(mode!=='survival') return;
+ document.getElementById('modeModal').style.display='none';
+ document.getElementById('modeStatus').textContent='';
  restoreSavedRun();
+}
+function showMultiplayerNotice(){
+ document.getElementById('modeStatus').textContent='MULTIPLAYER is not connected yet. Your Survival game and saved progress are unchanged.';
 }
 async function signOutUser(){
  saveRunProgress();
