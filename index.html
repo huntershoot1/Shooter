@@ -606,6 +606,7 @@ const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let authMode = 'login';
 let currentAuthUser = null;
 let multiplayerChannel=null,multiplayerMode=false,multiplayerActive=false,multiplayerPeers={},multiplayerFrame=0,multiplayerLastState=0;
+let selectedGameMode=null;
 function getNickname(){ return guestNickname || 'Guest'; }
 function updateGuestLabel(){ const el=document.getElementById('guestLabel'); if(el) el.textContent=currentAuthUser ? getNickname().toUpperCase() : 'NOT SIGNED IN'; }
 function openAuth(){ document.getElementById('authModal').style.display='flex'; }
@@ -667,11 +668,16 @@ function applyAuthUser(user){
  document.getElementById('accountButton').textContent='ACCOUNT';document.getElementById('signOutButton').style.display='inline-block';
  if(!alreadySignedIn) document.getElementById('modeModal').style.display='flex';
 }
-function selectGameMode(mode){document.getElementById('modeModal').style.display='none';document.getElementById('modeStatus').textContent='';if(mode==='survival'){leaveMultiplayer();restoreSavedRun();return;}if(mode==='multiplayer'){multiplayerMode=true;startMultiplayer();}}
+function selectGameMode(mode){
+ if(mode!=='survival'&&mode!=='multiplayer')return;
+ selectedGameMode=mode;document.getElementById('modeModal').style.display='none';document.getElementById('modeStatus').textContent='';
+ if(mode==='survival'){if(multiplayerChannel)leaveMultiplayer();multiplayerMode=false;multiplayerActive=false;restoreSavedRun();return;}
+ multiplayerMode=true;multiplayerPeers={};initGame();enemies=[];items=[];campMode=false;gameOver=false;score=0;kills=0;day=1;updateUI();startMultiplayer();
+}
 function addMpChatLine(name,message){const log=document.getElementById('mpChatLog');if(!log)return;const line=document.createElement('div'),who=document.createElement('b'),msg=document.createElement('span');who.textContent=(name||'Player')+': ';msg.textContent=String(message||'').slice(0,180);line.append(who,msg);log.appendChild(line);while(log.children.length>60)log.removeChild(log.firstChild);log.scrollTop=log.scrollHeight;}
 function refreshMpPlayers(){const peers=Object.values(multiplayerPeers);document.getElementById('mpCount').textContent=peers.length+1;document.getElementById('mpPlayers').textContent='YOU · '+getNickname()+'\\n'+peers.map(p=>'● '+(p.nickname||'Player')).join('\\n');}
 async function startMultiplayer(){if(!currentAuthUser){document.getElementById('modeModal').style.display='flex';document.getElementById('modeStatus').textContent='Log in to enter the online arena.';openAuth();return;}document.getElementById('mpHud').style.display='block';multiplayerActive=true;multiplayerPeers={};refreshMpPlayers();if(multiplayerChannel){await authClient.removeChannel(multiplayerChannel);multiplayerChannel=null;}const channel=authClient.channel('pixel-strike-shared-arena-v1',{config:{broadcast:{self:false}}});multiplayerChannel=channel;channel.on('broadcast',{event:'player_state'},({payload})=>{if(!payload||payload.id===currentAuthUser.id)return;multiplayerPeers[payload.id]={...payload,receivedAt:Date.now()};refreshMpPlayers();});channel.on('broadcast',{event:'chat'},({payload})=>{if(payload&&payload.id!==currentAuthUser.id)addMpChatLine(payload.nickname,payload.message);});channel.on('presence',{event:'sync'},()=>{const state=channel.presenceState(),online={};Object.values(state).flat().forEach(p=>{if(p.id&&p.id!==currentAuthUser.id)online[p.id]=p;});Object.keys(multiplayerPeers).forEach(id=>{if(!online[id])delete multiplayerPeers[id];});refreshMpPlayers();});channel.subscribe(async status=>{if(status==='SUBSCRIBED'){await channel.track({id:currentAuthUser.id,nickname:getNickname()});addMpChatLine('SYSTEM','Connected to shared arena.');}});}
-async function leaveMultiplayer(){multiplayerActive=false;multiplayerMode=false;multiplayerPeers={};const hud=document.getElementById('mpHud');if(hud)hud.style.display='none';if(multiplayerChannel){try{await multiplayerChannel.untrack();await authClient.removeChannel(multiplayerChannel);}catch(e){console.warn('Multiplayer disconnect:',e);}multiplayerChannel=null;}}
+async function leaveMultiplayer(){multiplayerActive=false;multiplayerMode=false;multiplayerPeers={};selectedGameMode=null;const hud=document.getElementById('mpHud');if(hud)hud.style.display='none';if(multiplayerChannel){try{await multiplayerChannel.untrack();await authClient.removeChannel(multiplayerChannel);}catch(e){console.warn('Multiplayer disconnect:',e);}multiplayerChannel=null;}document.getElementById('modeModal').style.display='flex';document.getElementById('modeStatus').textContent='Choose a game mode.';}
 document.getElementById('mpChatForm').addEventListener('submit',async e=>{e.preventDefault();const input=document.getElementById('mpChatInput'),message=input.value.trim();if(!message||!multiplayerChannel||!multiplayerActive)return;input.value='';addMpChatLine(getNickname(),message);await multiplayerChannel.send({type:'broadcast',event:'chat',payload:{id:currentAuthUser.id,nickname:getNickname(),message:message.slice(0,180)}});});
 function broadcastMultiplayerState(){if(!multiplayerActive||!multiplayerChannel||!player||!currentAuthUser)return;const now=Date.now();if(now-multiplayerLastState<100)return;multiplayerLastState=now;multiplayerChannel.send({type:'broadcast',event:'player_state',payload:{id:currentAuthUser.id,nickname:getNickname(),x:player.x,y:player.y,angle:player.angle,crouching:!!player.isCrouching}});const cutoff=now-5000;Object.keys(multiplayerPeers).forEach(id=>{if(multiplayerPeers[id].receivedAt<cutoff)delete multiplayerPeers[id];});refreshMpPlayers();}
 async function signOutUser(){
@@ -2172,6 +2178,7 @@ let gameLoopErrorShown = false;
 function getRunSaveKey(){return currentAuthUser&&currentAuthUser.id?'pixelStrikeRun_v1_'+currentAuthUser.id:null;}
 function removeSavedRun(){try{const key=getRunSaveKey();if(key)localStorage.removeItem(key);}catch(error){console.warn('Could not clear saved run:',error);}}
 function saveRunProgress(){
+ if(selectedGameMode!=='survival')return;
  const key=getRunSaveKey();
  if(!authReady||!key||!player||!Array.isArray(enemies)||gameOver)return;
  try{localStorage.setItem(key,JSON.stringify({version:1,player,enemies,items,score,day,kills,campMode,savedAt:Date.now()}));}
@@ -2197,12 +2204,12 @@ function restoreSavedRun(){
 }
 window.addEventListener('beforeunload',saveRunProgress);
 window.addEventListener('pagehide',saveRunProgress);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveRunProgress();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&selectedGameMode==='survival')saveRunProgress();});
 
 function gameLoop() {
   try {
-    update();
-    if (++saveFrameCounter >= 120) { saveFrameCounter = 0; saveRunProgress(); }
+    if(selectedGameMode)update();
+    if(selectedGameMode==='survival' && ++saveFrameCounter >= 120){saveFrameCounter=0;saveRunProgress();}
     if(multiplayerActive && ++multiplayerFrame%6===0) broadcastMultiplayerState();
     render();
     requestAnimationFrame(gameLoop);
