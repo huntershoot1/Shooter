@@ -272,7 +272,7 @@
   <div id="ui">
     <div>DAY <span id="dayText">1</span> | HP: <span id="hpText">100</span> / <span id="maxHpText">100</span></div>
     <div id="hpBarWrap"><div id="hpBar"></div></div>
-    <div id="mobilityText" style="font-size:11px;color:#9ee7ff;letter-spacing:.5px;">SPRINT [SHIFT] · DASH [Q] READY</div>
+    <div id="mobilityText" style="font-size:11px;color:#9ee7ff;letter-spacing:.5px;">SPRINT [SHIFT] · DASH [Q] · CROUCH DODGE [C]</div>
     <div>Score: <span id="score">0</span> | Enemies Left: <span id="enemyCount">0</span></div>
     <div id="aimBadge">ADS Aim (<span id="aimDmgText">DMG 50</span>)</div>
   </div>
@@ -325,7 +325,7 @@
 <div class="onlineBar"><span id="guestLabel">NOT SIGNED IN</span><button onclick="openAuth()" id="accountButton">LOGIN / SIGN UP</button><button onclick="signOutUser()" id="signOutButton" style="display:none">LOG OUT</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
 <div id="authModal" class="onlineModal" style="display:flex"><div class="onlinePanel"><h2 id="authTitle">SURVIVOR ACCOUNT</h2><p id="authDescription">Log in to continue your survival run.</p><label for="authNickname">NICKNAME</label><br><input id="authNickname" maxlength="20" autocomplete="username" placeholder="Your nickname"><br><label for="authPassword">PASSWORD</label><br><input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters"><div id="authNameWrap" style="display:none"><label for="authConfirmPassword">CONFIRM PASSWORD</label><br><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="Enter password again"><br></div><br><button id="authSubmit" onclick="submitAuth()">LOG IN</button> <button onclick="toggleAuthMode()" id="authSwitch">CREATE ACCOUNT</button><p id="authStatus" class="onlineNote" aria-live="polite"></p><p class="onlineNote">Your password is managed securely by Supabase Auth.</p></div></div>
 <div id="leaderboardModal" class="onlineModal"><div class="onlinePanel"><h2>GLOBAL SURVIVOR RANKING</h2><p>Players who survive to a higher Day are ranked higher.</p><div class="rankRow rankHead"><span>#</span><span>PLAYER</span><span>DAY</span><span>SCORE</span></div><div id="rankRows">Loading leaderboard...</div><p id="rankStatus" class="onlineNote"></p><button onclick="loadLeaderboard()">REFRESH</button> <button onclick="closeLeaderboard()">CLOSE</button><p class="onlineNote">Guest scores are submitted from the browser, so this casual leaderboard cannot fully prevent fraudulent score submissions.</p></div></div>
-<div id="controls">[WASD] Move | [SHIFT] Sprint | [Q] Dash (2.2s cooldown) | [&larr; / &rarr;] Turn | [E] ADS Aim | [Hold Space] AUTO / [Tap Space] SEMI | [R] Reload | [I] Inventory</div>
+<div id="controls">[WASD] Move | [SHIFT] Sprint | [Q] Dash forward (2.2s cooldown) | [C] Timed Crouch Dodge | [&larr; / &rarr;] Turn | [E] ADS Aim | [Hold Space] AUTO / [Tap Space] SEMI | [R] Reload | [I] Inventory</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -868,6 +868,7 @@ damage: enemyDmg,
 alive: true,
 phase: Math.random() * Math.PI * 2,
 cooldown: 48 + Math.floor(Math.random() * 42),
+aimTimer: 0,
 hitFlash: 0,
 attackFlash: 0
 });
@@ -892,6 +893,8 @@ dashTimer: 0,
 dashCooldown: 0,
 dashX: 0,
 dashY: 0,
+crouchTimer: 0,
+crouchCooldown: 0,
 hp: 100,
 isAiming: false,
 curWeaponIdx: 0,
@@ -1125,14 +1128,8 @@ function startNextDay() {
 
 function startDash() {
   if (gameOver || invOpen || campMode || !player || player.dashCooldown > 0 || player.dashTimer > 0) return;
-  let dx = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
-  let dy = (keys['KeyS'] ? 1 : 0) - (keys['KeyW'] ? 1 : 0);
-  if (keys['ArrowUp']) dy -= 1;
-  if (keys['ArrowDown']) dy += 1;
-  if (dx === 0 && dy === 0) { dx = Math.cos(player.angle); dy = Math.sin(player.angle); }
-  const length = Math.hypot(dx, dy) || 1;
-  player.dashX = dx / length;
-  player.dashY = dy / length;
+  player.dashX = Math.cos(player.angle);
+  player.dashY = Math.sin(player.angle);
   player.dashTimer = 9;
   player.dashCooldown = 132;
 }
@@ -1145,6 +1142,10 @@ if ((e.code === 'Enter' || e.code === 'Space') && e.target?.classList?.contains(
 }
 if (!keys[e.code]) {
 if (e.code === 'KeyQ') startDash();
+if (e.code === 'KeyC' && !gameOver && !invOpen && !campMode && player && player.crouchCooldown <= 0) {
+  player.crouchTimer = 10;
+  player.crouchCooldown = 78;
+}
 if (e.code === 'KeyI' && !gameOver) {
 toggleInventory();
 return;
@@ -1325,6 +1326,8 @@ let moveX = 0;
 let moveY = 0;
 const moveMult = (player.isAiming ? 0.4 : 1.0) * wDef.moveMult;
 const rotMult = player.isAiming ? (wDef.id === 'sniper' ? 0.14 : 0.22) : 1.0;
+if (player.crouchTimer > 0) player.crouchTimer--;
+if (player.crouchCooldown > 0) player.crouchCooldown--;
 const sprintMult = keys['ShiftLeft'] || keys['ShiftRight'] ? 1.65 : 1;
 const curSpeed = player.speed * moveMult * sprintMult * (1 + stats.movePct / 100);
 const curRotSpeed = player.rotSpeed * rotMult;
@@ -1438,28 +1441,36 @@ if (map[Math.floor(enemy.y)][Math.floor(enemy.x + vx)] === 0) enemy.x += vx;
 if (map[Math.floor(enemy.y + vy)][Math.floor(enemy.x)] === 0) enemy.y += vy;
 }
 if (dist < 10.5 && !isWallBetween(enemy.x, enemy.y, player.x, player.y)) {
-enemy.cooldown--;
-if (enemy.cooldown <= 0) {
-enemy.cooldown = Math.max(20, 62 - day * 2);
-enemy.attackFlash = 10;
-const reduction = stats.defensePct / 100;
-const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
-player.hp = Math.max(0, player.hp - actualDmg);
-damageFlash = 12;
-hitIndicators.push({
-sourceX: enemy.x,
-sourceY: enemy.y,
-alpha: 1.0
-});
-updateUI();
-if (player.hp <= 0) {
-gameOver = true;
-removeSavedRun();
-submitRunScore();
-player.isAiming = false;
-aimBadgeEl.style.opacity = '0';
+if (enemy.aimTimer > 0) {
+  enemy.aimTimer--;
+  if (enemy.aimTimer === 0) {
+    enemy.attackFlash = 10;
+    enemy.cooldown = Math.max(55, 92 - day * 2);
+    if (player.crouchTimer <= 0) {
+      const reduction = stats.defensePct / 100;
+      const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
+      player.hp = Math.max(0, player.hp - actualDmg);
+      damageFlash = 12;
+      hitIndicators.push({ sourceX: enemy.x, sourceY: enemy.y, alpha: 1.0 });
+      updateUI();
+      if (player.hp <= 0) {
+        gameOver = true;
+        removeSavedRun();
+        submitRunScore();
+        player.isAiming = false;
+        aimBadgeEl.style.opacity = '0';
+      }
+    } else {
+      floatingTexts.push({ text: 'DODGED!', x: SCREEN_W / 2, y: SCREEN_H / 2 - 45, alpha: 1, color: '#66e6ff' });
+    }
+  }
+} else {
+  enemy.cooldown--;
+  if (enemy.cooldown <= 0) enemy.aimTimer = 60;
 }
-}
+} else if (enemy.aimTimer > 0) {
+  enemy.aimTimer = 0;
+  enemy.cooldown = 24;
 }
 }
 for (let i = floatingTexts.length - 1; i >= 0; i--) {
@@ -1635,7 +1646,8 @@ if(type==='brute'){
   draw(bodyX+w*.72,bodyY+h*.28,w*.13,h*.12,'#9b7445');
   draw(screenX+headW*.10,headY+headH*.53,headW*.28,headH*.12,'#d09b55');
 }
-if(enemy.attackFlash>0){ctx.strokeStyle='rgba(255,170,75,.85)';ctx.lineWidth=Math.max(2,8/dist);ctx.beginPath();ctx.moveTo(screenX,bodyY+bodyH*.45);ctx.lineTo(SCREEN_W/2,SCREEN_H*.85);ctx.stroke();}
+if(enemy.aimTimer>0 || enemy.attackFlash>0){ctx.strokeStyle=enemy.aimTimer>0?'rgba(255,55,55,.82)':'rgba(255,170,75,.85)';ctx.lineWidth=Math.max(2,enemy.aimTimer>0?5:8/dist);ctx.beginPath();ctx.moveTo(screenX,bodyY+bodyH*.45);ctx.lineTo(SCREEN_W/2,SCREEN_H*.85);ctx.stroke();
+if(enemy.aimTimer>0){ctx.fillStyle='#ff5b5b';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('AIM '+Math.ceil(enemy.aimTimer/60*10)/10+'s',screenX,topY-12);}}
 const barW=w*.9,barH=Math.max(3,h*.025),barX=screenX-barW/2,barY=topY-barH-5;
 ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(barX,barY,barW,barH);
 ctx.fillStyle='#c94c3d';ctx.fillRect(barX,barY,barW*Math.max(0,enemy.hp/enemy.maxHp),barH);
