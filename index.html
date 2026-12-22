@@ -671,7 +671,7 @@ function applyAuthUser(user){
 function selectGameMode(mode){
  if(mode!=='survival'&&mode!=='multiplayer')return;
  selectedGameMode=mode;document.getElementById('modeModal').style.display='none';document.getElementById('modeStatus').textContent='';
- if(mode==='survival'){if(multiplayerChannel)leaveMultiplayer();multiplayerMode=false;multiplayerActive=false;restoreSavedRun();return;}
+ if(mode==='survival'){if(multiplayerChannel){const oldChannel=multiplayerChannel;multiplayerChannel=null;multiplayerActive=false;multiplayerPeers={};authClient.removeChannel(oldChannel);}multiplayerMode=false;multiplayerActive=false;document.getElementById('mpHud').style.display='none';restoreSavedRun();return;}
  multiplayerMode=true;multiplayerPeers={};initGame();enemies=[];items=[];campMode=false;gameOver=false;score=0;kills=0;day=1;updateUI();startMultiplayer();
 }
 function addMpChatLine(name,message){const log=document.getElementById('mpChatLog');if(!log)return;const line=document.createElement('div'),who=document.createElement('b'),msg=document.createElement('span');who.textContent=(name||'Player')+': ';msg.textContent=String(message||'').slice(0,180);line.append(who,msg);log.appendChild(line);while(log.children.length>60)log.removeChild(log.firstChild);log.scrollTop=log.scrollHeight;}
