@@ -895,6 +895,7 @@ dashCooldown: 0,
 dashX: 0,
 dashY: 0,
 isCrouching: false,
+crouchDodgeTimer: 0,
 hp: 100,
 isAiming: false,
 curWeaponIdx: 0,
@@ -1145,6 +1146,7 @@ if (!keys[e.code]) {
 if (e.code === 'KeyQ') startDash();
 if (e.code === 'KeyC' && !gameOver && !invOpen && !campMode && player) {
   player.isCrouching = !player.isCrouching;
+  player.crouchDodgeTimer = player.isCrouching ? 10 : 0;
   updateUI();
 }
 if (e.code === 'KeyI' && !gameOver) {
@@ -1327,6 +1329,7 @@ let moveX = 0;
 let moveY = 0;
 const moveMult = (player.isAiming ? 0.4 : 1.0) * wDef.moveMult;
 const rotMult = player.isAiming ? (wDef.id === 'sniper' ? 0.14 : 0.22) : 1.0;
+if (player.crouchDodgeTimer > 0) player.crouchDodgeTimer--;
 crouchCameraOffset += ((player.isCrouching ? 34 : 0) - crouchCameraOffset) * 0.28;
 const sprintMult = keys['ShiftLeft'] || keys['ShiftRight'] ? 1.65 : 1;
 const curSpeed = player.speed * moveMult * sprintMult * (1 + stats.movePct / 100);
@@ -1446,7 +1449,7 @@ if (enemy.aimTimer > 0) {
   if (enemy.aimTimer === 0) {
     enemy.attackFlash = 10;
     enemy.cooldown = Math.max(55, 92 - day * 2);
-    if (!player.isCrouching || (Math.abs(moveX) < 0.0001 && Math.abs(moveY) < 0.0001)) {
+    if (player.crouchDodgeTimer <= 0) {
       const reduction = stats.defensePct / 100;
       const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
       player.hp = Math.max(0, player.hp - actualDmg);
@@ -1461,7 +1464,7 @@ if (enemy.aimTimer > 0) {
         aimBadgeEl.style.opacity = '0';
       }
     } else {
-      floatingTexts.push({ text: 'MOVING CROUCH! NO DAMAGE', x: SCREEN_W / 2, y: SCREEN_H / 2 - 45, alpha: 1, color: '#66e6ff' });
+      floatingTexts.push({ text: 'CROUCH DODGE!', x: SCREEN_W / 2, y: SCREEN_H / 2 - 45, alpha: 1, color: '#66e6ff' });
     }
   }
 } else {
