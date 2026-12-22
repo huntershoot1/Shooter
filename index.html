@@ -1649,8 +1649,30 @@ if(type==='brute'){
   draw(bodyX+w*.72,bodyY+h*.28,w*.13,h*.12,'#9b7445');
   draw(screenX+headW*.10,headY+headH*.53,headW*.28,headH*.12,'#d09b55');
 }
-if(enemy.aimTimer>0 || enemy.attackFlash>0){ctx.strokeStyle=enemy.aimTimer>0?'rgba(255,55,55,.82)':'rgba(255,170,75,.85)';ctx.lineWidth=Math.max(2,enemy.aimTimer>0?5:8/dist);ctx.beginPath();ctx.moveTo(screenX,bodyY+bodyH*.45);ctx.lineTo(SCREEN_W/2,SCREEN_H*.85);ctx.stroke();
-if(enemy.aimTimer>0){ctx.fillStyle='#ff5b5b';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('AIM '+Math.ceil(enemy.aimTimer/60*10)/10+'s',screenX,topY-12);}}
+if(enemy.aimTimer>0 || enemy.attackFlash>0){
+  const aiming=enemy.aimTimer>0;
+  const muzzleX=screenX+w*.12, muzzleY=bodyY+bodyH*.43;
+  const targetX=SCREEN_W/2, targetY=SCREEN_H*.68;
+  if(aiming){
+    ctx.save();ctx.lineCap='round';
+    ctx.strokeStyle='rgba(255,35,35,.24)';ctx.lineWidth=12;
+    ctx.beginPath();ctx.moveTo(muzzleX,muzzleY);ctx.lineTo(targetX,targetY);ctx.stroke();
+    ctx.strokeStyle='rgba(255,65,65,.98)';ctx.lineWidth=3;ctx.setLineDash([9,5]);
+    ctx.beginPath();ctx.moveTo(muzzleX,muzzleY);ctx.lineTo(targetX,targetY);ctx.stroke();ctx.setLineDash([]);
+    const pulse=.75+.25*Math.sin(animTime*1.8);ctx.globalAlpha=pulse;
+    ctx.strokeStyle='#ff3030';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(targetX,targetY,10+4*pulse,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(targetX-15,targetY);ctx.lineTo(targetX+15,targetY);ctx.moveTo(targetX,targetY-15);ctx.lineTo(targetX,targetY+15);ctx.stroke();
+    ctx.restore();
+    ctx.save();ctx.font='bold 12px monospace';ctx.textAlign='center';
+    const label='ENEMY AIM '+(enemy.aimTimer/60).toFixed(1)+'s', labelW=ctx.measureText(label).width+12;
+    ctx.fillStyle='rgba(75,0,0,.9)';ctx.fillRect(screenX-labelW/2,topY-27,labelW,17);
+    ctx.fillStyle='#ff7777';ctx.fillText(label,screenX,topY-14);ctx.restore();
+  }else{
+    ctx.strokeStyle='rgba(255,170,75,.9)';ctx.lineWidth=Math.max(3,8/dist);
+    ctx.beginPath();ctx.moveTo(muzzleX,muzzleY);ctx.lineTo(targetX,targetY);ctx.stroke();
+  }
+}
 const barW=w*.9,barH=Math.max(3,h*.025),barX=screenX-barW/2,barY=topY-barH-5;
 ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(barX,barY,barW,barH);
 ctx.fillStyle='#c94c3d';ctx.fillRect(barX,barY,barW*Math.max(0,enemy.hp/enemy.maxHp),barH);
